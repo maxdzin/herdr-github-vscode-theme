@@ -5,7 +5,7 @@
 import { div, image, svg } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { openOverlay, panes, run, spaces, theme } from "herdr";
-import { gh, hideTip, icon, tip, tipHover } from "./common.js";
+import { gh, hideTip, icon, tip, tipHover, toolbarHover } from "./common.js";
 import { openMenu } from "./menu.js";
 
 const clean = s => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").replace(/^\[ [!.] \] /, "").trim();
@@ -29,11 +29,12 @@ export class Tabs {
     this.scroll = ScrollHandle.new();
   }
 
-  action(t, id, glyph, label, onDown) {
-    return tip(div().id(id).size(24).flex_none().flex().items_center().justify_center().rounded(5)
-      .text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).accessibility_label(label)
+  // VS Code's editor actions: icon.foreground, over toolbar.hoverBackground on hover.
+  action(g, id, glyph, label, onDown) {
+    return tip(toolbarHover(div().id(id).size(24).flex_none().flex().items_center().justify_center().rounded(5), g)
+      .accessibility_label(label)
       .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); hideTip(cx); onDown(e); })
-      .child(icon(glyph, 16)), id, label);
+      .child(icon(glyph, 16).text_color(g.icon)), id, label);
   }
 
   render() {
@@ -98,9 +99,9 @@ export class Tabs {
       .child(h_flex().id("vsc-tab-scroll").flex_initial().min_w(0).h_full().items_center().gap(4).overflow_x_scroll().track_scroll(this.scroll)
         .children(shown.map(item)))
       .child(h_flex().flex_1().min_w(0).h_full().items_center().pl(4).pr(6).gap(2)
-        .child(this.action(t, "vsc-tab-new", "plus", "New Tab", () => run("tab.new")))
+        .child(this.action(g, "vsc-tab-new", "plus", "New Tab", () => run("tab.new")))
         .child(div().flex_1())
-        .child(this.action(t, "vsc-tab-split", "columns-2", "Split Right", () => run("pane.split", { direction: "right" })))
-        .child(this.action(t, "vsc-tab-more", "ellipsis", "More Actions…", e => openMenu("editor", e, { width: 230 }))));
+        .child(this.action(g, "vsc-tab-split", "columns-2", "Split Right", () => run("pane.split", { direction: "right" })))
+        .child(this.action(g, "vsc-tab-more", "ellipsis", "More Actions…", e => openMenu("editor", e, { width: 230 }))));
   }
 }

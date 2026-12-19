@@ -3,7 +3,7 @@
 import { div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { panes, props, run, theme } from "herdr";
-import { hideTip, icon, inkOn, mix, tildify, tip } from "./common.js";
+import { gh, hideTip, icon, inkOn, mix, tildify, tip, toolbarHover } from "./common.js";
 
 // Over a program's own background, ink that reads on it.
 function onProgram(t, background) {
@@ -15,11 +15,13 @@ function onProgram(t, background) {
 export class Crumbs {
   constructor() { this.hovered = false; }
 
-  button(t, id, glyph, label, command, args) {
-    return tip(div().id(id).size(20).flex_none().flex().items_center().justify_center().rounded(4)
-      .text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).accessibility_label(label)
+  // Toolbar buttons as VS Code's editor actions: icon.foreground, over toolbar.hoverBackground on
+  // hover. Over a program's own background, the ink that reads on it, over its hover shade.
+  button(c, id, glyph, label, command, args) {
+    return tip(toolbarHover(div().id(id).size(20).flex_none().flex().items_center().justify_center().rounded(4), c.g)
+      .accessibility_label(label)
       .on_click((_e, cx) => { cx.stop_propagation(); hideTip(cx); run(command, args); })
-      .child(icon(glyph, 14)), id, label);
+      .child(icon(glyph, 14).text_color(c.ink)), id, label);
   }
 
   render() {
@@ -30,6 +32,8 @@ export class Crumbs {
     const base = theme();
     const background = p.program_background;
     const t = background ? onProgram(base, background) : base;
+    const g = gh(base);
+    const c = background ? { g: { ...g, toolbarHover: t.hover, toolbarOutline: "#00000000" }, ink: t.foreground } : { g, ink: g.icon };
     const title = p.title && p.title !== p.terminal && !/^t\d+$/.test(p.title) ? p.title : null;
     const name = p.name || ((p.program?.agent || p.program?.shell) && p.program.name) || title || p.program?.name || "terminal";
     const folder = tildify(p.cwd);
@@ -64,9 +68,9 @@ export class Crumbs {
         .bg(t.blocked).text_size(10.5).font_semibold().text_color(inkOn(t.blocked)).child("Needs you")))
       .when(st === "done", el => el.child(div().size(7).flex_none().rounded_full().bg(t.done)))
       .when(this.hovered, el => el
-        .child(this.button(t, `vsc-c-r-${pane}`, "columns-2", "Split Right", "pane.split", { direction: "right", pane }))
-        .child(this.button(t, `vsc-c-d-${pane}`, "rows-2", "Split Down", "pane.split", { direction: "down", pane }))
-        .child(this.button(t, `vsc-c-z-${pane}`, p.zoomed ? "minimize-2" : "maximize-2", p.zoomed ? "Restore" : "Maximize", "pane.zoom", { pane }))
-        .child(this.button(t, `vsc-c-x-${pane}`, "x", "Close Pane", "pane.close", { pane })));
+        .child(this.button(c, `vsc-c-r-${pane}`, "columns-2", "Split Right", "pane.split", { direction: "right", pane }))
+        .child(this.button(c, `vsc-c-d-${pane}`, "rows-2", "Split Down", "pane.split", { direction: "down", pane }))
+        .child(this.button(c, `vsc-c-z-${pane}`, p.zoomed ? "minimize-2" : "maximize-2", p.zoomed ? "Restore" : "Maximize", "pane.zoom", { pane }))
+        .child(this.button(c, `vsc-c-x-${pane}`, "x", "Close Pane", "pane.close", { pane })));
   }
 }

@@ -11,7 +11,10 @@ export const VSCODE_COLORS = {
     "menu.selectionBackground": "#e2e5e9",
     "editorHoverWidget.background": "#f6f8fa",
     "editorHoverWidget.foreground": "#444d56",
-    "editorHoverWidget.border": "#d1d5da"
+    "editorHoverWidget.border": "#d2d6d9",
+    "icon.foreground": "#424242",
+    "toolbar.hoverBackground": "#b8b8b850",
+    "toolbar.hoverOutline": "#00000000"
   },
   "github-dark": {
     "list.inactiveSelectionBackground": "#282e34",
@@ -23,7 +26,10 @@ export const VSCODE_COLORS = {
     "menu.selectionBackground": "#39414a",
     "editorHoverWidget.background": "#1f2428",
     "editorHoverWidget.foreground": "#d1d5da",
-    "editorHoverWidget.border": "#1b1f23"
+    "editorHoverWidget.border": "#43474c",
+    "icon.foreground": "#c5c5c5",
+    "toolbar.hoverBackground": "#5a5d5e50",
+    "toolbar.hoverOutline": "#00000000"
   },
   "github-light-default": {
     "list.inactiveSelectionBackground": "#e5e8eb",
@@ -35,7 +41,10 @@ export const VSCODE_COLORS = {
     "menu.selectionBackground": "#e5e8eb",
     "editorHoverWidget.background": "#ffffff",
     "editorHoverWidget.foreground": "#1f2328",
-    "editorHoverWidget.border": "#d1d9e0"
+    "editorHoverWidget.border": "#d2d3d4",
+    "icon.foreground": "#59636e",
+    "toolbar.hoverBackground": "#b8b8b850",
+    "toolbar.hoverOutline": "#00000000"
   },
   "github-dark-default": {
     "list.inactiveSelectionBackground": "#1a1e24",
@@ -47,7 +56,10 @@ export const VSCODE_COLORS = {
     "menu.selectionBackground": "#1a1e24",
     "editorHoverWidget.background": "#010409",
     "editorHoverWidget.foreground": "#f0f6fc",
-    "editorHoverWidget.border": "#3d444d"
+    "editorHoverWidget.border": "#31343a",
+    "icon.foreground": "#9198a1",
+    "toolbar.hoverBackground": "#5a5d5e50",
+    "toolbar.hoverOutline": "#00000000"
   },
   "github-dark-dimmed": {
     "list.inactiveSelectionBackground": "#252b34",
@@ -59,7 +71,10 @@ export const VSCODE_COLORS = {
     "menu.selectionBackground": "#252b34",
     "editorHoverWidget.background": "#2a313c",
     "editorHoverWidget.foreground": "#d1d7e0",
-    "editorHoverWidget.border": "#3d444d"
+    "editorHoverWidget.border": "#4b525d",
+    "icon.foreground": "#9198a1",
+    "toolbar.hoverBackground": "#5a5d5e50",
+    "toolbar.hoverOutline": "#00000000"
   },
   "github-light-high-contrast": {
     "list.inactiveSelectionBackground": "#d1d9e0",
@@ -71,7 +86,10 @@ export const VSCODE_COLORS = {
     "menu.selectionBackground": "#d1d9e0",
     "editorHoverWidget.background": "#ffffff",
     "editorHoverWidget.foreground": "#010409",
-    "editorHoverWidget.border": "#454c54"
+    "editorHoverWidget.border": "#0f4a85",
+    "icon.foreground": "#454c54",
+    "toolbar.hoverBackground": "#00000000",
+    "toolbar.hoverOutline": "#0349b4"
   },
   "github-dark-high-contrast": {
     "list.inactiveSelectionBackground": "#3d444d",
@@ -83,7 +101,10 @@ export const VSCODE_COLORS = {
     "menu.selectionBackground": "#3d444d",
     "editorHoverWidget.background": "#010409",
     "editorHoverWidget.foreground": "#ffffff",
-    "editorHoverWidget.border": "#b7bdc8"
+    "editorHoverWidget.border": "#6fc3df",
+    "icon.foreground": "#b7bdc8",
+    "toolbar.hoverBackground": "#00000000",
+    "toolbar.hoverOutline": "#409eff"
   },
   "github-light-colorblind": {
     "list.inactiveSelectionBackground": "#e5e8eb",
@@ -95,7 +116,10 @@ export const VSCODE_COLORS = {
     "menu.selectionBackground": "#e5e8eb",
     "editorHoverWidget.background": "#ffffff",
     "editorHoverWidget.foreground": "#1f2328",
-    "editorHoverWidget.border": "#d1d9e0"
+    "editorHoverWidget.border": "#d2d3d4",
+    "icon.foreground": "#59636e",
+    "toolbar.hoverBackground": "#b8b8b850",
+    "toolbar.hoverOutline": "#00000000"
   },
   "github-dark-colorblind": {
     "list.inactiveSelectionBackground": "#1a1e24",
@@ -107,6 +131,9 @@ export const VSCODE_COLORS = {
     "menu.selectionBackground": "#1a1e24",
     "editorHoverWidget.background": "#010409",
     "editorHoverWidget.foreground": "#f0f6fc",
-    "editorHoverWidget.border": "#3d444d"
+    "editorHoverWidget.border": "#31343a",
+    "icon.foreground": "#9198a1",
+    "toolbar.hoverBackground": "#5a5d5e50",
+    "toolbar.hoverOutline": "#00000000"
   }
 };

@@ -2,7 +2,7 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, theme, updates } from "herdr";
-import { VIEWS, gh, hideTip, icon, sidebarState, tip, toggleView } from "./common.js";
+import { VIEWS, gh, hideTip, icon, sidebarState, tip, tipHover, toggleView, toolbarHover } from "./common.js";
 import { openMachines, openMenu, openNewAgent } from "./menu.js";
 
 const stop = (_e, cx) => cx.stop_propagation();
@@ -14,19 +14,29 @@ function badge(t, text) {
 }
 
 export class ActivityBar {
+  constructor() { this.hovered = null; }
+
   // As VS Code's modern UI draws it: the current item is a rounded square in
   // list.inactiveSelectionBackground with its icon in activityBar.foreground; the others use
   // activityBar.inactiveForeground and light up on hover, on list.hoverBackground (the theme's
   // hover), which is a shade apart from the current item's. The tooltip sits to the right.
+  // The icon doesn't take a hover text color from its parent, so the hovered item is tracked and
+  // its icon colored directly.
   item(t, id, glyph, label, { on = false, action, onDown, count = 0, extra = el => el }) {
+    const lit = on || this.hovered === id;
     return tip(extra(div().id(`vsc-act-${id}`).relative().size(32).flex_none().flex().items_center().justify_center().rounded(5)
       .when(on, el => el.bg(gh(t).inactiveSelection))
-      .text_color(on ? t.foreground : t.dim).hover(s => on ? s.text_color(t.foreground) : s.bg(t.hover).text_color(t.foreground))
+      .when(!on, el => el.hover(s => s.bg(t.hover)))
+      .on_hover((h, cx) => {
+        this.hovered = h ? id : this.hovered === id ? null : this.hovered;
+        tipHover(`act-${id}`, h, cx);
+        cx.notify();
+      })
       .accessibility_label(label)
       .when(Boolean(onDown), el => el.on_mouse_down("left", (e, cx) => { cx.stop_propagation(); hideTip(cx); onDown(e); }))
       .when(Boolean(action), el => el.on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); hideTip(cx); }).on_click(action))
-      .child(icon(glyph, 22))
-      .when(count > 0, el => el.child(badge(t, count > 99 ? "99+" : String(count))))), `act-${id}`, label, "right");
+      .child(icon(glyph, 22).text_color(lit ? t.foreground : t.dim))
+      .when(count > 0, el => el.child(badge(t, count > 99 ? "99+" : String(count))))), `act-${id}`, label, "right", { hover: false });
   }
 
   render() {
@@ -53,13 +63,15 @@ export class ActivityBar {
 export class SideHead {
   render() {
     const t = theme();
+    const g = gh(t);
     const { view } = sidebarState();
     const title = VIEWS.find(v => v.id === view)?.title ?? "Explorer";
     return h_flex().id("vsc-sidehead").size_full().pl(12).pr(6).items_center().justify_between()
       .child(div().text_size(13).font_semibold().text_color(t.foreground).child(title))
-      .child(tip(div().id("vsc-side-more").size(24).flex().items_center().justify_center().rounded(5)
-        .text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).accessibility_label("More Actions…")
+      // A toolbar button: icon.foreground, over toolbar.hoverBackground on hover.
+      .child(tip(toolbarHover(div().id("vsc-side-more").size(24).flex().items_center().justify_center().rounded(5), g)
+        .accessibility_label("More Actions…")
         .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); hideTip(cx); openMenu("side", e, { width: 230 }); })
-        .child(icon("ellipsis", 16)), "side-more", "More Actions…"));
+        .child(icon("ellipsis", 16).text_color(g.icon)), "side-more", "More Actions…"));
   }
 }

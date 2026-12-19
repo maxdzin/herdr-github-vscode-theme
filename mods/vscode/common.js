@@ -39,6 +39,19 @@ export function toggleView(id) {
 
 export const toggleSidebar = () => run("layout.toggle", { id: "sidebar" });
 
+// As in VS Code, the activity bar and the side bar are one card: the layout's "sidebar" row, which
+// whatever hides the side bar hides (ctrl-shift-b, the menus, the activity bar). With it hidden,
+// the activity bar stands alone as "activity-solo", shown here while "activity" isn't hidden.
+// Layouts can't make one node's visibility follow another's, so the title bar calls this when
+// it renders, which it does on every layout change. Showing and hiding are idempotent.
+export function syncActivityBar() {
+  const root = layout();
+  const [card, bar, solo] = ["sidebar", "activity", "activity-solo"].map(id => findNode(root, id));
+  if (!card || !bar || !solo) return;
+  const want = Boolean(card.hidden) && !bar.hidden;
+  if (want !== !solo.hidden) run(want ? "layout.show" : "layout.hide", { id: "activity-solo" });
+}
+
 export const isMac = () => window()?.platform === "macos";
 
 export function tildify(path) {
@@ -115,7 +128,19 @@ export function gh(t) {
     hover: v["editorHoverWidget.background"] ?? t.popover,
     hoverForeground: v["editorHoverWidget.foreground"] ?? t.foreground,
     hoverBorder: v["editorHoverWidget.border"] ?? t.border,
+    // Toolbar buttons (side bar, tab bar, pane header): their icons, and the hover behind them,
+    // translucent so it suits any surface. High-contrast themes outline instead.
+    icon: v["icon.foreground"] ?? t.muted,
+    toolbarHover: v["toolbar.hoverBackground"] ?? t.hover,
+    toolbarOutline: v["toolbar.hoverOutline"] ?? "#00000000",
   };
+}
+
+// A toolbar button's (or menu bar title's) hover, as VS Code draws it: toolbar.hoverBackground
+// behind it, a dashed toolbar.hoverOutline in high contrast, and no change to its color.
+export function toolbarHover(el, g) {
+  return el.border(1).border_dashed().border_color("#00000000")
+    .hover(s => s.bg(g.toolbarHover).border_color(g.toolbarOutline));
 }
 
 // Popups opened from a trigger (menu bar, activity bar, "..." buttons, status bar) toggle like a

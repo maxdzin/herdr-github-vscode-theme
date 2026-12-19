@@ -24,8 +24,8 @@ ICONS = [
     # activity bar
     "layout-list", "folder-tree", "git-graph", "square-dashed-plus", "monitor", "settings",
     # title bar
-    "arrow-left", "arrow-right", "search", "bot", "chevron-down", "panel-left", "panel-bottom", "panel-right",
-    "minus", "square", "copy", "x",
+    "arrow-left", "arrow-right", "search", "bot", "chevron-down",
+    "panel-left", "panel-left-dashed", "panel-bottom", "panel-right", "minus", "square", "copy", "x",
     # tabs, breadcrumbs, menus
     "plus", "columns-2", "rows-2", "ellipsis", "chevron-right", "git-branch", "maximize-2", "minimize-2",
     "loader-circle",

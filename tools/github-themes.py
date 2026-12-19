@@ -33,8 +33,44 @@ VARIANTS = {
 }
 
 # Herdr colors are opaque. A translucent VS Code color is laid over what VS Code draws it on:
-# list colors over the side bar, everything else over the editor.
-BASE = {"list.": "sideBar.background"}
+# list colors over the side bar, the hover border over the hover, everything else over the editor.
+BASE = {"list.": "sideBar.background", "editorWidget.border": "editorWidget.background"}
+
+TRANSPARENT = "#00000000"
+
+# VS Code keys the mod gets with their alpha, as VS Code draws them over whatever is underneath.
+TRANSLUCENT = {"toolbar.hoverBackground", "toolbar.hoverOutline"}
+
+# VS Code's own defaults (as of 1.151) for keys no GitHub theme sets, which other keys fall back
+# to. They depend on the theme's type, its uiTheme in the source's package.json: vs, vs-dark, or
+# hc-black / hc-light for the high-contrast ones.
+def opaque(fg, alpha, base):
+    """fg at alpha made opaque over base, as VS Code's Color.makeOpaque does (it truncates)."""
+    fg, base = full(fg), full(base)
+    return "#" + "".join(f"{int(int(base[i:i + 2], 16) + alpha * (int(fg[i:i + 2], 16) - int(base[i:i + 2], 16))):02x}"
+                         for i in (1, 3, 5))
+
+
+def vscode_defaults(c, ui):
+    hc = ui.startswith("hc-")
+    border = {"hc-black": "#6fc3df", "hc-light": "#0f4a85"}.get(ui)  # contrastBorder
+    fg = c.get("editorWidget.foreground", c["foreground"])
+    active = c.get("contrastActiveBorder", c["focusBorder"] if hc else None)  # contrastActiveBorder
+    return {
+        "editorWidget.foreground": fg,
+        "contrastBorder": border,
+        "contrastActiveBorder": active,
+        # the foreground at 20% alpha (laid over the hover, see BASE), contrastBorder if hc
+        "editorWidget.border": c.get("contrastBorder", border) if hc else full(fg)[:7] + "33",
+        "icon.foreground": {"vs": "#424242", "vs-dark": "#c5c5c5", "hc-black": "#ffffff", "hc-light": "#292929"}[ui],
+        # a toolbar button's hover: a translucent background, or in hc a dashed outline instead
+        "toolbar.hoverBackground": {"vs": "#b8b8b850", "vs-dark": "#5a5d5e50"}.get(ui, TRANSPARENT),
+        "toolbar.hoverOutline": active or TRANSPARENT,
+        # the modern UI's card outline: the foreground at 15%, made opaque over the side bar in a
+        # dark theme and over the editor in a light one; contrastBorder if hc
+        "surface.border": c.get("contrastBorder", border) if hc else
+            opaque(c["foreground"], 0.15, c["sideBar.background" if ui == "vs-dark" else "editor.background"]),
+    }
 
 # Herdr's terminal colors.
 TERMINAL = {
@@ -57,7 +93,9 @@ COLORS = {
     "hover": "list.hoverBackground",
     "selected": "list.activeSelectionBackground",
     "border": "editorGroup.border",
-    "input": "input.border",
+    # Not the input fields' border: Herdr's stronger border, which this layout outlines its cards
+    # with, as VS Code's modern UI does with surface.border. Herdr's own inputs use it too.
+    "input": "surface.border",
     "foreground": "tab.activeForeground",
     "muted": "descriptionForeground",
     "dim": "activityBar.inactiveForeground",
@@ -84,10 +122,12 @@ VSCODE = {
     "menu.foreground": "dropdown.foreground",
     "menu.selectionBackground": "list.activeSelectionBackground",
     "editorHoverWidget.background": "editorWidget.background",  # VS Code's default
-    "editorHoverWidget.foreground": "foreground",  # via editorWidget.foreground
-    # Not in the theme, and VS Code's default (#c8c8c8 / #454545) is grey. A VS Code screenshot
-    # with GitHub Light shows the theme's #d1d5da here, which is checkbox.border.
-    "editorHoverWidget.border": "checkbox.border",
+    "editorHoverWidget.foreground": "editorWidget.foreground",  # VS Code's default
+    # VS Code's default; screenshots with GitHub Light and GitHub Dark match it to within 1
+    "editorHoverWidget.border": "editorWidget.border",
+    "icon.foreground": "icon.foreground",  # toolbar icons: side bar, tab bar and pane header buttons
+    "toolbar.hoverBackground": "toolbar.hoverBackground",  # also menubar.selectionBackground's default
+    "toolbar.hoverOutline": "toolbar.hoverOutline",  # also menubar.selectionBorder's default
 }
 
 
@@ -105,10 +145,12 @@ def over(c, base):
     return "#" + "".join(f"{round(int(c[i:i + 2], 16) * a + int(base[i:i + 2], 16) * (1 - a)):02x}" for i in (1, 3, 5))
 
 
-def build(src):
-    c = src["colors"]
+def build(src, ui):
+    c = {k: v for k, v in vscode_defaults(src["colors"], ui).items() if v} | src["colors"]
     def get(keys):
         for key in [keys] if isinstance(keys, str) else keys:
+            if key in TRANSLUCENT and key in c:
+                return full(c[key])
             if key in c:
                 base = next((c[b] for p, b in BASE.items() if key.startswith(p)), c["editor.background"])
                 return over(c[key], base)
@@ -126,6 +168,8 @@ def main():
     ap.add_argument("--out", default=HERE, type=pathlib.Path,
                     help="Herdr's home or this folder: writes themes/ and mods/vscode/vscode-colors.js (default: this folder)")
     args = ap.parse_args()
+    pkg = json.loads((args.source / "package.json").read_text())
+    ui = {pathlib.PurePosixPath(t["path"]).name: t["uiTheme"] for t in pkg["contributes"]["themes"]}
     extra = {}
     for out, (file, name) in VARIANTS.items():
         path = args.source / "themes" / file
@@ -134,7 +178,7 @@ def main():
         src = json.loads(path.read_text())
         if src.get("name") != name:
             sys.exit(f'{file} is "{src.get("name")}", expected "{name}"')
-        theme, extra[out] = build(src)
+        theme, extra[out] = build(src, ui[file])
         path = args.out / "themes" / f"{out}.json"
         path.write_text(json.dumps(theme, indent=2) + "\n")
         print(f"{path}  <- {name} ({file})")

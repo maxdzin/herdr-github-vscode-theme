@@ -3,13 +3,13 @@
 import { div, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { panes, run, setWindowTitle, settings, spaces, theme, window, agents } from "herdr";
-import { gh, hideTip, icon, inkOn, sidebarState, shortcutFor, tip, toggleSidebar } from "./common.js";
+import { gh, hideTip, icon, inkOn, sidebarState, shortcutFor, syncActivityBar, tip, tipHover, toggleSidebar, toolbarHover } from "./common.js";
 import { MENUBAR, openMenu, openNewAgent } from "./menu.js";
 
 const press = (_e, cx) => { cx.stop_propagation(); hideTip(cx); };
 
 export class TitleBar {
-  constructor() { this.title = undefined; }
+  constructor() { this.title = undefined; this.hovered = null; }
 
   syncWindowTitle(space, tab) {
     const lead = panes().find(p => p.tab === tab?.id && p.focused) ?? panes().find(p => p.tab === tab?.id);
@@ -18,19 +18,30 @@ export class TitleBar {
     if (title !== this.title) { this.title = title; setWindowTitle(title); }
   }
 
-  iconButton(t, id, glyph, label, action, { size = 16, on = false } = {}) {
-    return tip(div().id(id).size(26).flex_none().flex().items_center().justify_center().rounded(5)
-      .text_color(on ? t.foreground : t.muted).hover(s => s.bg(t.hover).text_color(t.foreground))
+  // Title bar icons are in the title bar's text color (titleBar.activeForeground, or
+  // inactiveForeground in an inactive window) and keep it on hover, over toolbar.hoverBackground.
+  // VS Code dims an inactive title bar's contents to 60%, all but the window controls.
+  iconButton(c, id, glyph, label, action) {
+    return tip(toolbarHover(div().id(id).size(26).flex_none().flex().items_center().justify_center().rounded(5), c.g)
+      .when(c.inactive, el => el.opacity(0.6))
       .accessibility_label(label).on_mouse_down("left", press).on_click(action)
-      .child(icon(glyph, size)), id, label);
+      .child(icon(glyph, 16).text_color(c.ink)), id, label);
   }
 
-  windowButton(t, id, glyph, label, action, danger = false) {
+  // VS Code's window controls: white (or on a light title bar, black) at 10% on hover, and Close
+  // in red with a white icon. The icon doesn't take a hover color from its parent, so the hovered
+  // button is tracked.
+  windowButton(c, id, glyph, label, action, danger = false) {
+    const red = danger && this.hovered === id;
     return tip(div().id(id).w(46).h_full().flex_none().flex().items_center().justify_center()
-      .text_color(t.muted)
-      .hover(s => danger ? s.bg("#e81123").text_color("#ffffff") : s.bg(t.hover).text_color(t.foreground))
+      .hover(s => s.bg(danger ? "#e81123e6" : `${inkOn(c.bg)}1a`))
+      .on_hover((h, cx) => {
+        this.hovered = h ? id : this.hovered === id ? null : this.hovered;
+        tipHover(id, h, cx);
+        cx.notify();
+      })
       .accessibility_label(label).on_mouse_down("left", press).on_click(action)
-      .child(icon(glyph, 16)), id, label).h_full();
+      .child(icon(glyph, 16).text_color(red ? "#ffffff" : c.ink)), id, label, "bottom", { hover: false }).h_full();
   }
 
   render() {
@@ -40,20 +51,27 @@ export class TitleBar {
     const space = spaces().find(s => s.active);
     const tab = space?.tabs.find(x => x.active);
     this.syncWindowTitle(space, tab);
+    syncActivityBar();
     const mac = w?.platform === "macos";
     const lights = mac && w?.titlebar === "none" && !w?.fullscreen;
     const needs = agents().filter(a => a.status === "blocked").length;
     const palette = shortcutFor("app.palette");
+    // titleBar.activeBackground / inactiveBackground, and the text and icons on it
+    const inactive = w?.active === false;
+    const bar = inactive ? t.chrome : t.background;
+    const c = { g, inactive, bg: bar, ink: inactive ? g.titleInactive : g.title };
 
+    // menubar.selectionBackground and .selectionBorder default to the toolbar's hover, and
+    // .selectionForeground to titleBar.activeForeground.
     const menus = h_flex().h_full().items_center().gap(1).children(MENUBAR.map(([name, label]) =>
-      div().id(`vsc-mb-${name}`).h(24).px(7).flex().items_center().rounded(5).text_size(13)
-        .text_color(w?.active === false ? g.titleInactive : g.title)
-        .hover(s => s.bg(t.hover).text_color(t.foreground))
+      toolbarHover(div().id(`vsc-mb-${name}`).h(24).px(6).flex().items_center().rounded(5).text_size(13), g)
+        .text_color(c.ink).hover(s => s.text_color(g.title))
         .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); openMenu(name, e); })
         .child(label)));
 
     const left = h_flex().flex_1().min_w(0).h_full().items_center().gap(4)
       .pl(lights ? 78 : 10)
+      .when(inactive, el => el.opacity(0.6))
       .child(image("frame/welcome/herdr.png").size(16).rounded(3).flex_none().mr(4))
       .child(menus);
 
@@ -73,23 +91,24 @@ export class TitleBar {
         .child(icon("bot", 14)).child(icon("chevron-down", 12)), "cc-agents", "New agent…"));
 
     const center = h_flex().flex_none().w(this.width ? Math.max(220, Math.min(600, this.width * 0.36)) : 420).h_full().items_center().gap(4)
-      .child(this.iconButton(t, "vsc-back", "arrow-left", "Previous space", () => run("space.prev")))
-      .child(this.iconButton(t, "vsc-fwd", "arrow-right", "Next space", () => run("space.next")))
-      .child(tip(centerBox, "command-center", ccTip).flex_1().min_w(0));
+      .child(this.iconButton(c, "vsc-back", "arrow-left", "Previous space", () => run("space.prev")))
+      .child(this.iconButton(c, "vsc-fwd", "arrow-right", "Next space", () => run("space.next")))
+      .child(tip(centerBox, "command-center", ccTip).flex_1().min_w(0).when(inactive, el => el.opacity(0.6)));
 
     const { visible } = sidebarState();
     const right = h_flex().flex_1().min_w(0).h_full().items_center().justify_end().gap(2)
-      .child(this.iconButton(t, "vsc-toggle-side", "panel-left", "Toggle Primary Side Bar", toggleSidebar, { on: visible }))
-      .child(this.iconButton(t, "vsc-split-down", "panel-bottom", "Split Down", () => run("pane.split", { direction: "down" })))
-      .child(this.iconButton(t, "vsc-split-right", "panel-right", "Split Right", () => run("pane.split", { direction: "right" })))
+      // As VS Code's layout controls, the side bar toggle shows its state by its icon, not its color.
+      .child(this.iconButton(c, "vsc-toggle-side", visible ? "panel-left" : "panel-left-dashed", "Toggle Primary Side Bar", toggleSidebar))
+      .child(this.iconButton(c, "vsc-split-down", "panel-bottom", "Split Down", () => run("pane.split", { direction: "down" })))
+      .child(this.iconButton(c, "vsc-split-right", "panel-right", "Split Right", () => run("pane.split", { direction: "right" })))
       .when(Boolean(w?.buttons), el => el.child(h_flex().h_full().ml(8)
-        .child(this.windowButton(t, "vsc-min", "minus", "Minimize", () => run("window.minimize")))
-        .child(this.windowButton(t, "vsc-max", w.maximized ? "copy" : "square", w.maximized ? "Restore" : "Maximize", () => run("window.maximize")))
-        .child(this.windowButton(t, "vsc-close", "x", "Close", () => run("window.close"), true))))
+        .child(this.windowButton(c, "vsc-min", "minus", "Minimize", () => run("window.minimize")))
+        .child(this.windowButton(c, "vsc-max", w.maximized ? "copy" : "square", w.maximized ? "Restore" : "Maximize", () => run("window.maximize")))
+        .child(this.windowButton(c, "vsc-close", "x", "Close", () => run("window.close"), true))))
       .when(!w?.buttons, el => el.pr(8));
 
-    // titleBar.activeBackground / inactiveBackground, titleBar.border.
-    return h_flex().id("vsc-titlebar").size_full().items_center().bg(w?.active === false ? t.chrome : t.background)
+    // titleBar.border
+    return h_flex().id("vsc-titlebar").size_full().items_center().bg(bar)
       .border_b(1).border_color(t.border)
       .on_size_change(({ width }, cx) => {
         const logical = width / (settings().zoom || 1);

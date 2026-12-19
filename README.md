@@ -42,10 +42,24 @@ Switch back with `Ctrl+Shift+L` (or View › Switch Layout, or Manage › Switch
 
 The side bar reuses Herdr's shipped `sheet-side` (spaces, agents), `files` and `changes` mods.
 
+As in VS Code, the activity bar and the side bar are one card, with a line between them. Hiding the
+side bar (`Ctrl+Shift+B`, the menus, the activity bar) leaves the activity bar as a card of its own.
+
 Popups behave like desktop menus: clicking a menu's trigger again closes it, and clicking another
 trigger swaps the open popup for its own. This covers the menu bar, the activity bar's Machines,
 Manage and New agent, the side bar and editor `...` buttons, the command center's agent button
 and the status bar's machine item.
+
+Buttons hover like VS Code's. Toolbar buttons (the title bar's, the side bar's `...`, the tab bar's
+and a pane header's) keep their icon color over a translucent `toolbar.hoverBackground`, and the
+high-contrast themes draw a dashed outline instead. Window controls get 10% white or black, and Close
+gets red. An activity bar icon lights up. As in VS Code, an inactive window dims its title bar to 60%,
+all but the window controls.
+
+The gap between the side bar and the editor, and the one above the Agents section, are 4px dividers
+that turn `focusBorder` on hover and while dragging, as VS Code's sash does. The Agents section's
+resting line is a 1px block of its own under that divider. Herdr's dividers can't wait or fade in, so it shows at once,
+not after VS Code's 300 ms delay and 0.1 s fade.
 
 Tooltips are drawn like VS Code's: anchored to the item (not the pointer) with an arrow pointing
 at it, to the right of the activity bar, above the status bar and below everything else.
@@ -87,11 +101,18 @@ theme, with a fallback where VS Code would fall back (the newer themes have no
 file's theme name. Herdr's colors are opaque, so a translucent color is laid over what VS Code
 draws it on: list colors over the side bar, the rest over the editor.
 
+Herdr's `input` color (its "stronger border") is VS Code's `surface.border`, not `input.border`: the
+layout outlines its three cards with it, as VS Code's modern UI does. Herdr's own text fields and
+secondary buttons use it too. Herdr's `border` (`editorGroup.border`) stays for the dividers and the
+gaps between panes.
+
 Herdr refuses unknown fields in a theme file, so the VS Code colors Herdr has no name for (the
-current item, title and status bar text, menus, tooltips) live in `vscode-colors.js`. The mod uses
+current item, title and status bar text, menus, tooltips, toolbar icons and their hover) live in `vscode-colors.js`. The mod uses
 the active theme's, so they follow every theme switch. Where the GitHub theme leaves a key out, VS Code's own
-default is used. The exception is the tooltip border, where VS Code's default is grey: it uses
-`checkbox.border`, the color a GitHub Light screenshot shows there. The red close button hover
+default is used, as VS Code 1.151 defines it. For example, the tooltip border is the theme's foreground at 20%
+over the tooltip (screenshots with GitHub Light and GitHub Dark match this), and in the two
+high-contrast themes it is VS Code's `contrastBorder`. The script reads each theme's type
+(`uiTheme`) from the source's `package.json`. The red close button hover
 (`#e81123`) and the status bar item hover (12% black or white) are VS Code's built-ins too.
 
 ## Icons
