@@ -102,8 +102,23 @@ function flatten(group, node, prefix, depth, out, collapsed) {
 // label 7px after it), and its SCM input and Commit button, 13px in from the view's sides.
 const ROW = 22, INDENT = 8, TWISTIE = 16;
 
+// Ctrl+Enter (Cmd+Enter on a Mac) in the message box is our commit, not the box's own Enter: the
+// box binds ctrl-enter to input::Enter, which adds a new line (and then submits). A binding in a
+// deeper context wins, and ours ("Input" inside our box) is as deep and newer. Installed once: the
+// keymap is the app's.
+const COMMIT_ACTION = "vscode::ScmCommit";
+let commitBound = false;
+function bindCommitKey(cx) {
+  if (commitBound) return;
+  try {
+    const keystroke = window()?.platform === "macos" ? "cmd-enter" : "ctrl-enter";
+    commitBound = cx.bind_keys([{ keystroke, action: COMMIT_ACTION, context: "VscScmMessage > Input" }]) > 0;
+  } catch { /* the textarea's submit (below) still commits, after its new line */ }
+}
+
 export class SourceControl {
   constructor(cx) {
+    bindCommitKey(cx);
     this.groups = { merge: [], staged: [], changes: [] };
     this.collapsed = new Set();
     this.hovered = null; this.selected = null;
@@ -122,7 +137,10 @@ export class SourceControl {
     });
     this.input.set_auto_grow(1, 10);
     this.input.on("change", (_e, cx) => { if (this.note) { this.note = null; cx.notify(); } });
-    this.input.on("submit", (_e, cx) => this.commit(cx));
+    // The textarea submits on Enter too (`secondary` is Ctrl, or Cmd on a Mac): only Ctrl+Enter
+    // commits, as in VS Code; Enter and Shift+Enter are new lines. With the binding above in place
+    // Ctrl+Enter never gets here; this is its fallback.
+    this.input.on("submit", (e, cx) => { if (e.secondary && !e.shift) this.commitKey(cx); });
     this.input.on("focus", (_e, cx) => { this.typing = true; cx.notify(); });
     this.input.on("blur", (_e, cx) => { this.typing = false; cx.notify(); });
     old?.release();
@@ -253,6 +271,14 @@ export class SourceControl {
 
   // Commits what's staged. With nothing staged it offers to stage everything and commit (VS Code's
   // question when smart commit is off).
+  // One press, one commit (or one question), whichever path the key took.
+  commitKey(cx) {
+    const now = Date.now();
+    if (now - (this.keyed ?? 0) < 400) return;
+    this.keyed = now;
+    this.commit(cx);
+  }
+
   commit(cx) {
     const message = this.input.value().trim();
     if (!this.root || this.busy) return;
@@ -458,14 +484,11 @@ export class SourceControl {
     const t = theme(), g = gh(t);
     const rows = this.rows();
     return v_flex().id("vsc-scm").size_full().min_h(0).text_size(13).text_color(t.foreground)
-      .on_key_down((e, cx) => {
-        // Ctrl+Enter (Cmd+Enter on a Mac) commits, as in VS Code; Enter alone starts a new line.
-        if (e.key === "enter" && (e.modifiers.control || e.modifiers.platform)) { cx.stop_propagation(); this.commit(cx); }
-      })
       .child(v_flex().flex_none().px(13).pt(4).gap(10)
         .child(div().id("vsc-scm-message").min_h(26).px(7).py(3).rounded(4).bg(g.inputBackground).border_1()
           .border_color(this.typing ? g.focusBorder : g.inputBorder).text_color(g.inputForeground).cursor_text()
           .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+          .key_context("VscScmMessage").on_action(COMMIT_ACTION, (_e, cx) => this.commitKey(cx))
           .child(Textarea.new(this.input)))
         .child(this.button(g)))
       .when(Boolean(this.note), el => el.child(div().px(13).pt(6).text_size(12).text_color(g.git.D).child(this.note)))
