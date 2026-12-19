@@ -279,11 +279,11 @@
             {
               "id": "main",
               "type": "block",
-              "background": "border",
+              "background": "chrome",
               "content": {
                 "tab": "active",
                 "pane": {
-                  "gap": 1,
+                  "gap": 4,
                   "background": "background",
                   "border": {
                     "width": 1,
@@ -301,7 +301,8 @@
                     },
                     "height": 22,
                     "program_background": true
-                  }
+                  },
+                  "radius": 4
                 }
               }
             }

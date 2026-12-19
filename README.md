@@ -1,8 +1,8 @@
 # Herdr: VS Code layout with GitHub themes
 
-A [Herdr](https://herdr.dev) layout that looks like VS Code's modern UI, colored with the
-[GitHub VS Code themes](https://github.com/primer/github-vscode-theme): all nine of them. By default
-it uses the classic **GitHub Light** and **GitHub Dark**, following the system's light/dark mode.
+A [Herdr](https://herdr.dev) layout similar to VS Code's modern UI, colored with the [GitHub VS Code themes](https://github.com/primer/github-vscode-theme): all nine of them, light and dark variations.
+
+By default it uses the classic **GitHub Light** and **GitHub Dark**, following the system's light/dark mode.
 
 ## Install
 
@@ -13,16 +13,14 @@ cp -r layouts themes mods ~/.config/herdr-app/
 herdr-app do layout.switch '{"name":"vscode"}'
 ```
 
-Then, in `~/.config/herdr-app/keys.json`, bind `Ctrl+Shift+B` to the mod's side bar toggle while
-this layout shows, so that the activity bar stays put (Herdr's own `layout.toggle:sidebar` bypasses
-the mod and makes the editor jump for a frame). Other layouts keep the global binding:
+Then, in `~/.config/herdr-app/keys.json`, bind `Ctrl+Shift+B` to the mod's side bar toggle while this layout shows, so that the activity bar stays put (Herdr's own `layout.toggle:sidebar` bypasses the mod and makes the editor jump for a frame). Other layouts keep the global binding:
 
 ```json
 "layout:vscode": { "ctrl-shift-b": "vscode.toggle_sidebar" }
 ```
 
 | File | Goes to | What it is |
-|---|---|---|
+| --- | --- | --- |
 | `layouts/vscode.json` | `~/.config/herdr-app/layouts/` | The layout ("VS Code"): title bar, activity bar, side bar, editor card, status bar |
 | `layouts/vscode.svg` | `~/.config/herdr-app/layouts/` | Its preview in Settings › Look |
 | `themes/github-*.json` | `~/.config/herdr-app/themes/` | The nine GitHub themes (see Themes) |
@@ -35,7 +33,7 @@ Switch back with `Ctrl+Shift+L` (or View › Switch Layout). To uninstall, delet
 `mods/vscode/` is one mod. The layout picks which part each block shows with `props.part`:
 
 | File | Part |
-|---|---|
+| --- | --- |
 | `titlebar.js` | Menu bar, back/forward, command center, layout toggles, window buttons |
 | `activity.js` | Activity bar (Explorer, New agent, Files, Source Control, Machines, Manage) and the side bar title |
 | `tabs.js` | Editor tabs (VS Code modern style: the active tab is a rounded pill) |
@@ -50,39 +48,24 @@ Switch back with `Ctrl+Shift+L` (or View › Switch Layout). To uninstall, delet
 
 The side bar reuses Herdr's shipped `sheet-side` (spaces, agents), `files` and `changes` mods.
 
-As in VS Code, the activity bar and the side bar are one card, with a line between them. Hiding the
-side bar (`Ctrl+Shift+B`, the menus, the activity bar) leaves the activity bar as a card of its own.
+As in VS Code, the activity bar and the side bar are one card, with a line between them. Hiding the side bar (`Ctrl+Shift+B`, the menus, the activity bar) leaves the activity bar as a card of its own.
 
-Popups behave like desktop menus: clicking a menu's trigger again closes it, and clicking another
-trigger swaps the open popup for its own. This covers the menu bar, the activity bar's Machines,
-Manage and New agent, the side bar and editor `...` buttons, the command center's agent button
-and the status bar's machine item.
+Popups behave like desktop menus: clicking a menu's trigger again closes it, and clicking another trigger swaps the open popup for its own. This covers the menu bar, the activity bar's Machines, Manage and New agent, the side bar and editor `...` buttons, the command center's agent button and the status bar's machine item.
 
-The mod's own menus are drawn the way VS Code draws its menus (its menu CSS): 24px items with a 4px inset
-and a rounded highlight in `list.hoverBackground` / `list.hoverForeground` (what VS Code 1.151's menus use
-for the focused item, not `menu.selection*`; dashed `menu.selectionBorder` in high contrast), labels and keybindings 26px in, keybindings at 70%, check marks in the left
-gutter, full-width separators in `menu.separatorBackground` (the foreground at 20%), no border except
-in high contrast, 8px corners and a shadow, each menu as wide as its items. A submenu opens 1px to the
-right, its first item level with the item that opened it.
+The mod's own menus are drawn the way VS Code draws its menus (its menu CSS): 24px items with a 4px inset and a rounded highlight in `list.hoverBackground` / `list.hoverForeground` (what VS Code 1.151's menus use for the focused item, not `menu.selection*`; dashed `menu.selectionBorder` in high contrast), labels and keybindings 26px in, keybindings at 70%, check marks in the left gutter, full-width separators in `menu.separatorBackground` (the foreground at 20%), no border except in high contrast, 8px corners and a shadow, each menu as wide as its items. A submenu opens 1px to the right, its first item level with the item that opened it.
 
-Buttons hover like VS Code's. Toolbar buttons (the title bar's, the side bar's `...`, the tab bar's
-and a pane header's) keep their icon color over a translucent `toolbar.hoverBackground`, and the
-high-contrast themes draw a dashed outline instead. Window controls get 10% white or black, and Close
-gets red. An activity bar icon lights up. As in VS Code, an inactive window dims its title bar to 60%,
-all but the window controls.
+Buttons hover like VS Code's. Toolbar buttons (the title bar's, the side bar's `...`, the tab bar's and a pane header's) keep their icon color over a translucent `toolbar.hoverBackground`, and the high-contrast themes draw a dashed outline instead. Window controls get 10% white or black, and Close gets red. An activity bar icon lights up. As in VS Code, an inactive window dims its title bar to 60%, all but the window controls.
 
-The gap between the side bar and the editor, and the one above the Agents section, are 4px dividers
-that turn `focusBorder` on hover and while dragging, as VS Code's sash does. The Agents section's
-resting line is a 1px block of its own under that divider. Herdr's dividers can't wait or fade in, so it shows at once,
-not after VS Code's 300 ms delay and 0.1 s fade.
+The gap between the side bar and the editor, and the one above the Agents section, are 4px dividers that turn `focusBorder` on hover and while dragging, as VS Code's sash does. The Agents section's resting line is a 1px block of its own under that divider. Herdr's dividers can't wait or fade in, so it shows at once, not after VS Code's 300 ms delay and 0.1 s fade.
 
-Tooltips are drawn like VS Code's: anchored to the item (not the pointer) with an arrow pointing
-at it, to the right of the activity bar, above the status bar and below everything else.
+Split panes are 4px apart too, with the same background showing between them, and each pane has 4px corners, so the focused pane's `focusBorder` outline is rounded. Their gap can be dragged, but Herdr has no hover color for the gaps between panes, so it never turns blue.
+
+Tooltips are drawn like VS Code's: anchored to the item (not the pointer) with an arrow pointing at it, to the right of the activity bar, above the status bar and below everything else.
 
 ## Themes
 
 | Herdr theme | GitHub theme |
-|---|---|
+| --- | --- |
 | `github-light` (default light) | GitHub Light |
 | `github-dark` (default dark) | GitHub Dark |
 | `github-light-default` | GitHub Light Default |
@@ -93,17 +76,12 @@ at it, to the right of the activity bar, above the status bar and below everythi
 | `github-light-colorblind` | GitHub Light Colorblind |
 | `github-dark-colorblind` | GitHub Dark Colorblind |
 
-Pick one from Manage › Themes (the gear at the bottom of the activity bar: a submenu of the themes for
-the current mode, light or dark, with Browse Themes… opening Settings › Look), or with
-`herdr-app do app.theme '{"name":"github-dark-dimmed"}'`.
-A light theme replaces the layout's light half and a dark one its dark half, so the layout keeps
-following the system's mode. Herdr remembers the pair per layout.
+Pick one from Manage › Themes (the gear at the bottom of the activity bar: a submenu of the themes for the current mode, light or dark, with Browse Themes… opening Settings › Look), or with `herdr-app do app.theme '{"name":"github-dark-dimmed"}'`.
+A light theme replaces the layout's light half and a dark one its dark half, so the layout keeps following the system's mode. Herdr remembers the pair per layout.
 
 ## Colors
 
-The themes and `mods/vscode/vscode-colors.js` are generated by `tools/github-themes.py` from the
-[GitHub VS Code theme](https://github.com/primer/github-vscode-theme) source. Only the classic
-`light.json` and `dark.json` are committed there, so build the rest first:
+The themes and `mods/vscode/vscode-colors.js` are generated by `tools/github-themes.py` from the [GitHub VS Code theme](https://github.com/primer/github-vscode-theme) source. Only the classic `light.json` and `dark.json` are committed there, so build the rest first:
 
 ```sh
 (cd ../github-vscode-theme && npm install && npm run build)  # writes all nine to its themes/
@@ -112,32 +90,15 @@ python3 tools/github-themes.py --out ~/.config/herdr-app      # straight into He
 python3 tools/github-themes.py --source path/to/github-vscode-theme
 ```
 
-The script holds the table of which VS Code key feeds each Herdr color, the same key for every
-theme, with a fallback where VS Code would fall back (the newer themes have no
-`terminalCursor.foreground`, so the cursor is `editorCursor.foreground`). It checks each source
-file's theme name. Herdr's colors are opaque, so a translucent color is laid over what VS Code
-draws it on: list colors over the side bar, the rest over the editor.
+The script holds the table of which VS Code key feeds each Herdr color, the same key for every theme, with a fallback where VS Code would fall back (the newer themes have no `terminalCursor.foreground`, so the cursor is `editorCursor.foreground`). It checks each source file's theme name. Herdr's colors are opaque, so a translucent color is laid over what VS Code draws it on: list colors over the side bar, the rest over the editor.
 
-Herdr's `input` color (its "stronger border") is VS Code's `surface.border`, not `input.border`: the
-layout outlines its three cards with it, as VS Code's modern UI does. Herdr's own text fields and
-secondary buttons use it too. Herdr's `border` (`editorGroup.border`) stays for the dividers and the
-gaps between panes.
+Herdr's `input` color (its "stronger border") is VS Code's `surface.border`, not `input.border`: the layout outlines its three cards with it, as VS Code's modern UI does. Herdr's own text fields and secondary buttons use it too. Herdr's `border` (`editorGroup.border`) stays for the lines inside the side bar.
 
-Herdr refuses unknown fields in a theme file, so the VS Code colors Herdr has no name for (the
-current item, title and status bar text, menus, tooltips, toolbar icons and their hover) live in `vscode-colors.js`. The mod uses
-the active theme's, so they follow every theme switch. Where the GitHub theme leaves a key out, VS Code's own
-default is used, as VS Code 1.151 defines it. For example, the tooltip border is the theme's foreground at 20%
-over the tooltip (screenshots with GitHub Light and GitHub Dark match this), and in the two
-high-contrast themes it is VS Code's `contrastBorder`. The script reads each theme's type
-(`uiTheme`) from the source's `package.json`. The red close button hover
-(`#e81123`) and the status bar item hover (12% black or white) are VS Code's built-ins too.
+Herdr refuses unknown fields in a theme file, so the VS Code colors Herdr has no name for (the current item, title and status bar text, menus, tooltips, toolbar icons and their hover) live in `vscode-colors.js`. The mod uses the active theme's, so they follow every theme switch. Where the GitHub theme leaves a key out, VS Code's own default is used, as VS Code 1.151 defines it. For example, the tooltip border is the theme's foreground at 20% over the tooltip (screenshots with GitHub Light and GitHub Dark match this), and in the two high-contrast themes it is VS Code's `contrastBorder`. The script reads each theme's type (`uiTheme`) from the source's `package.json`. The red close button hover (`#e81123`) and the status bar item hover (12% black or white) are VS Code's built-ins too.
 
 ## Icons
 
-All icons are [Lucide](https://lucide.dev) (ISC license) at stroke width 1.5, lighter than Lucide's 2 and closer to VS Code's thin icons.
-`tools/lucide-icons.py` lists the ones the mod uses and copies them
-from a clone of the [Lucide repository](https://github.com/lucide-icons/lucide) (`icons/*.svg`),
-by default `../lucide-icons` next to this folder:
+All icons are [Lucide](https://lucide.dev) (ISC license) at stroke width 1.5, lighter than Lucide's 2 and closer to VS Code's thin icons. `tools/lucide-icons.py` lists the ones the mod uses and copies them from a clone of the [Lucide repository](https://github.com/lucide-icons/lucide) (`icons/*.svg`), by default `../lucide-icons` next to this folder:
 
 ```sh
 python3 tools/lucide-icons.py                                              # into mods/vscode/icons
