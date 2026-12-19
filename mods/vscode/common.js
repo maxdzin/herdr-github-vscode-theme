@@ -241,28 +241,49 @@ export function openForeign(key, { mod, props: p = {}, width, height, at }) {
 // sits 5px beside or 4px above/below the item, so the arrow's tip reaches the item's edge.
 // herdr's own .tooltip() follows the pointer and can't be styled, hence this.
 // One tooltip shows at a time, after the pointer rests TIP_DELAY ms; leaving or pressing hides it.
-const tipState = { id: null, shown: null, gen: 0 };
+// As VS Code's workbench hovers, moving straight on to another item (while a tooltip shows, or
+// within TIP_INSTANT_MS of one hiding) shows the new one at once.
+// The pointer's entry into the next item can be reported before its exit from the last, so an
+// exit only cancels what belongs to that item. The tooltip is drawn by the view whose item shows
+// it, which may not be the view where it gets hidden (the side bar title and Source Control are
+// separate copies of this mod), so the showing view's task waits for the hide to redraw itself.
+const tipState = { id: null, shown: null, gen: 0, wake: null, hiddenAt: 0 };
 const TIP_DELAY = 500;
+const TIP_INSTANT_MS = 200;
 const ANCHOR = { right: "left_center", top: "bottom_center", bottom: "top_center" };
 
+function dropTip() {
+  if (!tipState.shown) return false;
+  const wake = tipState.wake;
+  Object.assign(tipState, { shown: null, wake: null, hiddenAt: Date.now() });
+  wake?.();
+  return true;
+}
+
 export function tipHover(id, hovered, cx) {
-  const gen = ++tipState.gen;
   if (hovered) {
+    const gen = ++tipState.gen;
+    const instant = Boolean(tipState.shown) || Date.now() - tipState.hiddenAt < TIP_INSTANT_MS;
     tipState.id = id;
     cx.spawn(async acx => {
-      await acx.sleep(TIP_DELAY);
-      if (tipState.gen === gen && tipState.id === id) { tipState.shown = id; acx.notify(); }
+      if (!instant) await acx.sleep(TIP_DELAY);
+      if (tipState.gen !== gen || tipState.id !== id) return;
+      dropTip();
+      tipState.shown = id;
+      acx.notify();
+      await new Promise(resolve => { tipState.wake = resolve; });
+      try { acx.notify(); } catch { /* the view went away */ }
     });
-  } else if (tipState.id === id) {
-    const was = tipState.shown === id;
-    Object.assign(tipState, { id: null, shown: null });
-    if (was) cx.notify();
+    return;
   }
+  if (tipState.id === id) { tipState.id = null; tipState.gen++; }
+  if (tipState.shown === id && dropTip()) cx.notify();
 }
 
 export function hideTip(cx) {
   tipState.gen++;
-  if (tipState.shown) { tipState.shown = null; cx?.notify(); }
+  tipState.id = null;
+  if (dropTip()) cx?.notify();
 }
 
 // The arrow is a 9px-wide, 4.5px-deep triangle (VS Code's rotated square, half hidden). The box's
