@@ -16,7 +16,7 @@ import { gh, hideTip, icon, sidebarState, tip, toolbarHover } from "./common.js"
 const READ = ["--no-optional-locks", "-c", "core.fsmonitor=false"];
 const DIFF = "vscode.scm.diff";          // what the diff tab shows
 const DIRTY = "vscode.scm.dirty";        // bumped after a change made outside the view
-const REQUEST = "vscode.scm.request";    // the side bar title's Commit and Refresh
+const REQUEST = "vscode.scm.request";    // the side bar title's Refresh
 const COMMITTED = "vscode.scm.committed"; // a commit from the dialog: clear the message
 const LAST = "vscode.scm.last";          // the folder last shown, for when no pane has one
 
@@ -281,7 +281,9 @@ export class SourceControl {
     const root = this.root, on = this.on;
     this.publishing = true; this.note = null;
     cx.spawn(async cx => {
-      try { await git(root, on, push(remotes[0]), { network: true }); }
+      // Pushed, the branch has its upstream: the button goes straight to Commit, not back to
+      // Publish until the next scan.
+      try { await git(root, on, push(remotes[0]), { network: true }); this.upstream = `${remotes[0]}/${branch}`; }
       catch (e) { this.note = String(e.message ?? e); }
       finally { this.publishing = false; this.refresh(cx); cx.notify(); }
     });
@@ -301,7 +303,7 @@ export class SourceControl {
     const req = shared(REQUEST);
     if (req && req.at > this.request) {
       this.request = req.at;
-      todo.push(cx => req.what === "commit" ? this.commit(cx) : this.refresh(cx));
+      todo.push(cx => this.refresh(cx));
     }
     const committed = shared(COMMITTED) ?? 0;
     if (committed > this.committed) { this.committed = committed; todo.push(() => this.input.set_value("")); }
@@ -389,8 +391,10 @@ export class SourceControl {
       .when(off, el => el.opacity(0.4)).when(!off, el => el.hover(s => s.bg(g.buttonHover)))
       .accessibility_label(hint)
       .on_click((_e, cx) => { hideTip(cx); if (publish) this.publish(cx); else if (!off) this.commit(cx); })
+      // Pushing: herdr's spinner (VS Code spins its sync arrows; turned, refresh-cw's arrowheads
+      // leave stray lines).
       .child(publish && this.publishing
-        ? icon("refresh-cw", 16).text_color(g.buttonForeground).spin(900)
+        ? icon("loader-circle", 16).text_color(g.buttonForeground).spin(900)
         : icon(publish ? "cloud-upload" : "check", 16).text_color(g.buttonForeground))
       .child(label), "scm-commit", hint);
   }
@@ -420,7 +424,7 @@ export class SourceControl {
   }
 }
 
-// The side bar title's buttons in Source Control (VS Code's Commit and Refresh).
+// The side bar title's Refresh in Source Control (commit is the button under the message).
 export const requestScm = what => setShared(REQUEST, { what, at: Date.now() });
 
 // A question before a change that can't be undone (or one that commits everything), in VS Code's

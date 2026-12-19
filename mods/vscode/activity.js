@@ -76,9 +76,8 @@ export class SideHead {
     return h_flex().id("vsc-sidehead").size_full().pl(12).pr(6).items_center().justify_between()
       .child(div().text_size(13).font_semibold().text_color(t.foreground).child(title))
       .child(h_flex().items_center()
-        // Source Control's title actions, as VS Code's: Commit and Refresh.
+        // Source Control's Refresh, as VS Code's title action (its Commit is the big button).
         .when(view === "changes", el => el
-          .child(button("vsc-scm-commit-title", "check", "Commit", () => requestScm("commit")))
           .child(button("vsc-scm-refresh", "refresh-cw", "Refresh", () => requestScm("refresh"))))
         .child(button("vsc-side-more", "ellipsis", "More Actions…", e => openMenu("side", e))));
   }

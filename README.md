@@ -52,8 +52,8 @@ our own (`scm.js`), because Herdr's `changes` has no index: its Commit stages ev
 
 Source Control works as VS Code's, on the repository of the focused pane's folder:
 
-- The message box grows with its text (up to 10 lines). Enter starts a new line; Ctrl+Enter, the
-  Commit button or the title bar's ✓ commits.
+- The message box grows with its text (up to 10 lines). Enter starts a new line; Ctrl+Enter or the
+  Commit button commits. The title bar's Refresh rescans at once (it also rescans on its own).
 - Commit takes what is staged. With nothing staged it asks to stage everything and commit.
 - With nothing to commit, on a branch that has no upstream, the button becomes **Publish Branch**:
   `git push -u <remote> <branch>`, as VS Code's. With several remotes it asks which one; with
