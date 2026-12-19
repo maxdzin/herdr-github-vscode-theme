@@ -37,7 +37,7 @@ export class ActivityBar {
       .when(Boolean(onDown), el => el.on_mouse_down("left", (e, cx) => { cx.stop_propagation(); hideTip(cx); onDown(e); }))
       .when(Boolean(action), el => el.on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); hideTip(cx); }).on_click(action))
       .child(icon(glyph, 22).text_color(lit ? t.foreground : t.dim))
-      .when(count > 0, el => el.child(badge(t, count > 99 ? "99+" : String(count))))), `act-${id}`, label, "right", { hover: false });
+      .when(count > 0, el => el.child(badge(t, count > 99 ? "99+" : String(count))))), `act-${id}`, label, "right", { hover: false }).flex_none();
   }
 
   render() {
@@ -69,10 +69,10 @@ export class SideHead {
     const { view } = sidebarState();
     const title = VIEWS.find(v => v.id === view)?.title ?? "Explorer";
     // A toolbar button: icon.foreground, over toolbar.hoverBackground on hover.
-    const button = (id, glyph, label, down) => tip(toolbarHover(div().id(id).size(24).flex().items_center().justify_center().rounded(5), g)
+    const button = (id, glyph, label, down) => tip(toolbarHover(div().id(id).size(24).flex_none().flex().items_center().justify_center().rounded(5), g)
       .accessibility_label(label)
       .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); hideTip(cx); down(e, cx); })
-      .child(icon(glyph, 16).text_color(g.icon)), id, label);
+      .child(icon(glyph, 16).text_color(g.icon)), id, label).flex_none();
     return h_flex().id("vsc-sidehead").size_full().pl(12).pr(6).items_center().justify_between()
       .child(div().text_size(13).font_semibold().text_color(t.foreground).child(title))
       .child(h_flex().items_center()

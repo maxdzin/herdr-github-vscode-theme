@@ -383,7 +383,7 @@ export class SourceControl {
     return tip(toolbarHover(div().id(id).size(22).flex().flex_none().items_center().justify_center().rounded(5), g)
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click((_e, cx) => { cx.stop_propagation(); hideTip(cx); run(cx); })
-      .child(icon(glyph, 16).text_color(g.icon)), id, label);
+      .child(icon(glyph, 16).text_color(g.icon)), id, label).flex_none();
   }
 
   // The hover buttons: VS Code's inline actions for a resource, a folder or a group.

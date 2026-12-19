@@ -25,23 +25,24 @@ export class TitleBar {
     return tip(toolbarHover(div().id(id).size(26).flex_none().flex().items_center().justify_center().rounded(5), c.g)
       .when(c.inactive, el => el.opacity(0.6))
       .accessibility_label(label).on_mouse_down("left", press).on_click(action)
-      .child(icon(glyph, 16).text_color(c.ink)), id, label);
+      .child(icon(glyph, 16).text_color(c.ink)), id, label).flex_none();
   }
 
   // VS Code's window controls: white (or on a light title bar, black) at 10% on hover, and Close
   // in red with a white icon. The icon doesn't take a hover color from its parent, so the hovered
-  // button is tracked.
+  // button is tracked. The hover is a square the size of the other title bar buttons, 4px in from
+  // the button's sides, with their corners.
   windowButton(c, id, glyph, label, action, danger = false) {
     const red = danger && this.hovered === id;
-    return tip(div().id(id).w(46).h_full().flex_none().flex().items_center().justify_center()
-      .hover(s => s.bg(danger ? "#e81123e6" : `${inkOn(c.bg)}1a`))
+    return h_flex().w(34).h_full().flex_none().px(4).items_center().child(tip(div().id(id).size(26).flex_none().flex().items_center().justify_center()
+      .rounded(5).hover(s => s.bg(danger ? "#e81123e6" : `${inkOn(c.bg)}1a`))
       .on_hover((h, cx) => {
         this.hovered = h ? id : this.hovered === id ? null : this.hovered;
         tipHover(id, h, cx);
         cx.notify();
       })
       .accessibility_label(label).on_mouse_down("left", press).on_click(action)
-      .child(icon(glyph, 16).text_color(red ? "#ffffff" : c.ink)), id, label, "bottom", { hover: false }).h_full();
+      .child(icon(glyph, 16).text_color(red ? "#ffffff" : c.ink)), id, label, "bottom", { hover: false }).flex_none());
   }
 
   render() {
@@ -102,7 +103,7 @@ export class TitleBar {
       .child(this.iconButton(c, "vsc-toggle-side", visible ? "panel-left" : "panel-left-dashed", "Toggle Primary Side Bar", toggleSidebar))
       .child(this.iconButton(c, "vsc-split-down", "panel-bottom", "Split Down", () => run("pane.split", { direction: "down" })))
       .child(this.iconButton(c, "vsc-split-right", "panel-right", "Split Right", () => run("pane.split", { direction: "right" })))
-      .when(Boolean(w?.buttons), el => el.child(h_flex().h_full().ml(8)
+      .when(Boolean(w?.buttons), el => el.child(h_flex().h_full().ml(4)
         .child(this.windowButton(c, "vsc-min", "minus", "Minimize", () => run("window.minimize")))
         .child(this.windowButton(c, "vsc-max", w.maximized ? "copy" : "square", w.maximized ? "Restore" : "Maximize", () => run("window.maximize")))
         .child(this.windowButton(c, "vsc-close", "x", "Close", () => run("window.close"), true))))

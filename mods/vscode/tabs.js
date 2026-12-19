@@ -34,7 +34,7 @@ export class Tabs {
     return tip(toolbarHover(div().id(id).size(24).flex_none().flex().items_center().justify_center().rounded(5), g)
       .accessibility_label(label)
       .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); hideTip(cx); onDown(e); })
-      .child(icon(glyph, 16).text_color(g.icon)), id, label);
+      .child(icon(glyph, 16).text_color(g.icon)), id, label).flex_none();
   }
 
   render() {
@@ -85,11 +85,11 @@ export class Tabs {
           .when(c.status === "working" && !showClose, el => el.child(icon("loader-circle", 12).text_color(t.working).spin(900)))
           .when((c.status === "blocked" || c.status === "done") && !showClose,
             el => el.child(div().size(7).rounded_full().bg(t[c.status])))
-          .when(showClose, el => el.child(tip(div().id(`vsc-tab-x-${c.id}`).size(18).flex().items_center().justify_center().rounded(4)
+          .when(showClose, el => el.child(tip(div().id(`vsc-tab-x-${c.id}`).size(18).flex_none().flex().items_center().justify_center().rounded(4)
             .text_color(ink).hover(s => s.bg(t.hover)).accessibility_label("Close tab")
             .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); hideTip(cx); })
             .on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); })
-            .child(icon("x", 15)), `tab-x-${c.id}`, "Close")))), `tab-${c.id}`, name, "bottom", { hover: false });
+            .child(icon("x", 15)), `tab-x-${c.id}`, "Close").flex_none()))), `tab-${c.id}`, name, "bottom", { hover: false });
     };
 
     // VS Code's tab bar: 32px under the card's outline (its 1px padding and this block's 31), the

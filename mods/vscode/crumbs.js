@@ -21,7 +21,7 @@ export class Crumbs {
     return tip(toolbarHover(div().id(id).size(20).flex_none().flex().items_center().justify_center().rounded(4), c.g)
       .accessibility_label(label)
       .on_click((_e, cx) => { cx.stop_propagation(); hideTip(cx); run(command, args); })
-      .child(icon(glyph, 14).text_color(c.ink)), id, label);
+      .child(icon(glyph, 14).text_color(c.ink)), id, label).flex_none();
   }
 
   render() {
