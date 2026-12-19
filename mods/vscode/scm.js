@@ -1,0 +1,518 @@
+// Source Control, as VS Code's: a multi-line commit message and Commit, then the repository's
+// changes in Merge Changes, Staged Changes and Changes, each a folder tree. A file or folder stages,
+// unstages or discards from the buttons that show on hover; a group header does it for all of its
+// files. Clicking a file opens its diff in one reused tab, as VS Code's preview editor.
+// Herdr's own Changes panel has no index (its Commit stages everything), hence this.
+import { div } from "gpui-kit";
+import { h_flex, v_flex, Scrollbar, TextareaState, Textarea, v_virtual_list, EditorState, Editor } from "gpui-base";
+import {
+  closeOverlay, exec, focused, openOverlay, panes, props, readTextFile, run, settings, setShared,
+  shared, spaces, theme, watchFolder, window,
+} from "herdr";
+import { gh, hideTip, icon, sidebarState, tip, toolbarHover } from "./common.js";
+
+// Reads write nothing under .git (no index refresh, no lock): the folder watch would see it, and
+// every refresh would start the next one. Herdr's Changes reads the same way.
+const READ = ["--no-optional-locks", "-c", "core.fsmonitor=false"];
+const DIFF = "vscode.scm.diff";          // what the diff tab shows
+const DIRTY = "vscode.scm.dirty";        // bumped after a change made outside the view
+const REQUEST = "vscode.scm.request";    // the side bar title's Commit and Refresh
+const COMMITTED = "vscode.scm.committed"; // a commit from the dialog: clear the message
+const LAST = "vscode.scm.last";          // the folder last shown, for when no pane has one
+
+async function git(root, on, args, { read = false } = {}) {
+  const r = await exec("git", [...(read ? READ : []), ...args], { cwd: root, on });
+  if (r.code !== 0) throw new Error((r.stderr || r.stdout || `git ${args[0]} failed`).trim());
+  return r.stdout;
+}
+
+// The repository of the focused pane's folder, as Herdr's Changes finds it. A pane with no folder
+// (the diff tab, another mod) keeps the one shown: null.
+function location() {
+  const space = spaces().find(s => s.active), f = focused();
+  const pane = f?.pane ? panes().find(p => p.pane === f.pane) : null;
+  if (pane && !pane.cwd) return null;
+  const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
+  return { cwd: pane?.cwd || f?.cwd || space?.folder, on };
+}
+
+// git status --porcelain -z, one entry per file and group it shows in. The letters are VS Code's:
+// M modified, A added, D deleted, U untracked, ! conflicted.
+const CONFLICT = new Set(["DD", "AU", "UD", "UA", "DU", "AA", "UU"]);
+function parse(out) {
+  const groups = { merge: [], staged: [], changes: [] };
+  for (const entry of out.split("\0")) {
+    if (entry.length < 4) continue;
+    const x = entry[0], y = entry[1], path = entry.slice(3);
+    if (CONFLICT.has(x + y)) groups.merge.push({ path, letter: "!" });
+    else if (x === "?") groups.changes.push({ path, letter: "U", untracked: true });
+    else if (x !== "!") {
+      const letter = c => c === "T" ? "M" : c === "R" || c === "C" ? "A" : c;
+      if (x !== " ") groups.staged.push({ path, letter: letter(x) });
+      if (y !== " ") groups.changes.push({ path, letter: letter(y) });
+    }
+  }
+  return groups;
+}
+
+const GROUPS = [
+  { id: "merge", label: "Merge Changes" },
+  { id: "staged", label: "Staged Changes" },
+  { id: "changes", label: "Changes" },
+];
+
+// Folders first, then files, by name; a folder holding only one folder joins it ("src/lib"), as
+// VS Code compacts them.
+function tree(files) {
+  const root = { dirs: new Map(), files: [] };
+  for (const f of files) {
+    const parts = f.path.split("/"), name = parts.pop();
+    let node = root;
+    for (const p of parts) {
+      if (!node.dirs.has(p)) node.dirs.set(p, { dirs: new Map(), files: [] });
+      node = node.dirs.get(p);
+    }
+    node.files.push({ ...f, name });
+  }
+  return root;
+}
+const byName = (a, b) => a.localeCompare(b, undefined, { sensitivity: "base" });
+function flatten(group, node, prefix, depth, out, collapsed) {
+  for (let [name, child] of [...node.dirs.entries()].sort(([a], [b]) => byName(a, b))) {
+    let path = prefix + name;
+    while (!child.files.length && child.dirs.size === 1) {
+      const [n, c] = child.dirs.entries().next().value;
+      name += "/" + n; path += "/" + n; child = c;
+    }
+    const key = `${group}:${path}/`, files = [];
+    (function gather(n) { files.push(...n.files); n.dirs.forEach(gather); })(child);
+    out.push({ kind: "dir", group, key, name, path, depth, files, open: !collapsed.has(key) });
+    if (!collapsed.has(key)) flatten(group, child, path + "/", depth + 1, out, collapsed);
+  }
+  for (const f of node.files.sort((a, b) => byName(a.name, b.name)))
+    out.push({ kind: "file", group, key: `${group}:${f.path}`, depth, file: f, files: [f], name: f.name });
+}
+
+// VS Code's tree (22px rows inset 5px, 8px a level, a 16px chevron, then a 16px icon 4px on and the
+// label 7px after it), and its SCM input and Commit button, 13px in from the view's sides.
+const ROW = 22, INDENT = 8, TWISTIE = 16;
+
+export class SourceControl {
+  constructor(cx) {
+    this.groups = { merge: [], staged: [], changes: [] };
+    this.collapsed = new Set();
+    this.hovered = null; this.selected = null;
+    this.branch = null; this.root = null; this.on = null; this.hasHead = true;
+    this.context = null; this.loading = false; this.busy = false; this.error = null; this.note = null;
+    this.request = shared(REQUEST)?.at ?? 0; this.committed = shared(COMMITTED) ?? 0; this.dirty = shared(DIRTY) ?? 0;
+    this.makeInput("");
+    cx.timer.every(2000, cx => { if (this.shown()) this.refresh(cx); });
+  }
+
+  // The placeholder names the branch, so the box is made again when that changes (keeping its text).
+  makeInput(value) {
+    const old = this.input;
+    this.input = TextareaState.new({
+      placeholder: this.branch ? `Message (Ctrl+Enter to commit on "${this.branch}")` : "Message (Ctrl+Enter to commit)", value,
+    });
+    this.input.set_auto_grow(1, 10);
+    this.input.on("change", (_e, cx) => { if (this.note) { this.note = null; cx.notify(); } });
+    this.input.on("submit", (_e, cx) => this.commit(cx));
+    this.input.on("focus", (_e, cx) => { this.typing = true; cx.notify(); });
+    this.input.on("blur", (_e, cx) => { this.typing = false; cx.notify(); });
+    old?.release();
+  }
+
+  close() { this.watch?.cancel?.(); this.input?.release(); }
+
+  shown() {
+    const { visible, view } = sidebarState();
+    return visible && view === "changes" && window()?.active !== false;
+  }
+
+  refresh(cx) {
+    if (this.loading) { this.again = true; return; }
+    const here = location();
+    if (!here && this.context) return this.rescan(cx);
+    const { cwd, on } = here ?? shared(LAST) ?? {}, key = JSON.stringify([cwd, on]);
+    if (key !== this.context) {
+      this.context = key; this.root = null; this.groups = { merge: [], staged: [], changes: [] };
+      this.selected = null; this.error = null;
+    }
+    if (!cwd) { this.error = "No folder"; cx.notify(); return; }
+    this.scan(cx, cwd, on);
+  }
+
+  // The same repository again (a pane without a folder has the keyboard).
+  rescan(cx) {
+    const [cwd, on] = JSON.parse(this.context);
+    if (cwd) this.scan(cx, cwd, on);
+  }
+
+  scan(cx, cwd, on) {
+    this.loading = true;
+    const context = this.context;
+    cx.spawn(async cx => {
+      try {
+        const root = (await exec("git", ["rev-parse", "--show-toplevel"], { cwd, on })).stdout.trim();
+        if (!root) throw new Error("The folder currently open doesn't have a git repository.");
+        const [status, branch, head] = await Promise.all([
+          git(root, on, ["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"], { read: true }),
+          exec("git", ["symbolic-ref", "--short", "-q", "HEAD"], { cwd: root, on }),
+          exec("git", ["rev-parse", "--verify", "-q", "HEAD"], { cwd: root, on }),
+        ]);
+        if (this.context !== context) return;
+        this.groups = parse(status);
+        this.hasHead = head.code === 0;
+        const name = branch.stdout.trim() || null;
+        if (name !== this.branch) { this.branch = name; if (!this.input.value()) this.makeInput(""); }
+        if (root !== this.root) {
+          this.root = root; this.on = on; this.watchRoot(root, on, cx);
+          if (shared(LAST)?.cwd !== root) setShared(LAST, { cwd: root, on });
+        }
+        this.error = null;
+      } catch (e) {
+        if (this.context === context) { this.root = null; this.groups = { merge: [], staged: [], changes: [] }; this.error = String(e.message ?? e); }
+      } finally {
+        this.loading = false;
+        if (this.again) { this.again = false; this.refresh(cx); }
+        cx.notify();
+      }
+    });
+  }
+
+  // Refreshes on every change in the repository (this computer only), not just every 2s.
+  watchRoot(root, on, cx) {
+    this.watch?.cancel?.();
+    if (on) return;
+    const self = { cancel: () => { self.done = true; self.pending?.cancel(); } };
+    this.watch = self;
+    cx.spawn(async cx => {
+      try {
+        while (!self.done) {
+          self.pending = watchFolder(root);
+          const paths = await self.pending;
+          if (!self.done && paths.length && this.shown()) this.refresh(cx);
+        }
+      } catch { /* the watch was reclaimed: the timer still refreshes */ }
+    });
+  }
+
+  // Runs git steps, then refreshes; a failure shows under the Commit button.
+  act(cx, steps, after) {
+    if (!this.root || this.busy) return;
+    const root = this.root, on = this.on;
+    this.busy = true; this.note = null;
+    cx.spawn(async cx => {
+      try {
+        for (const args of steps) await git(root, on, args);
+        after?.();
+      } catch (e) { this.note = String(e.message ?? e); }
+      finally { this.busy = false; this.refresh(cx); cx.notify(); }
+    });
+    cx.notify();
+  }
+
+  stage(cx, files) { this.act(cx, [["add", "-A", "--", ...files.map(f => f.path)]]); }
+  unstage(cx, files) {
+    const paths = files.map(f => f.path);
+    this.act(cx, [this.hasHead ? ["restore", "--staged", "--", ...paths] : ["rm", "--cached", "-r", "-q", "--", ...paths]]);
+  }
+
+  // Discarding asks first, as VS Code does; untracked files are deleted.
+  discard(files) {
+    const tracked = files.filter(f => !f.untracked).map(f => f.path), fresh = files.filter(f => f.untracked).map(f => f.path);
+    const steps = [...(tracked.length ? [["restore", "--worktree", "--", ...tracked]] : []), ...(fresh.length ? [["clean", "-f", "-q", "--", ...fresh]] : [])];
+    const one = files.length === 1 ? files[0].path.split("/").pop() : null;
+    const ask = one && fresh.length
+      ? { title: `Are you sure you want to DELETE the following untracked file: '${one}'?`, detail: "This is IRREVERSIBLE! This file will be FOREVER LOST if you proceed.", primary: "Delete File" }
+      : one
+        ? { title: `Are you sure you want to discard changes in '${one}'?`, detail: "This is IRREVERSIBLE!", primary: "Discard File" }
+        : { title: `Are you sure you want to discard ALL changes in ${files.length} files?`,
+            detail: `This is IRREVERSIBLE! Your current working set will be FOREVER LOST if you proceed.${fresh.length ? ` ${fresh.length} untracked ${fresh.length === 1 ? "file is" : "files are"} deleted.` : ""}`,
+            primary: `Discard ${files.length} Files` };
+    confirm({ ...ask, root: this.root, on: this.on, steps });
+  }
+
+  // Commits what's staged. With nothing staged it offers to stage everything and commit (VS Code's
+  // question when smart commit is off).
+  commit(cx) {
+    const message = this.input.value().trim();
+    if (!this.root || this.busy) return;
+    const { staged, changes, merge } = this.groups;
+    if (!staged.length && !changes.length && !merge.length) { this.note = "There are no changes to commit."; cx.notify(); return; }
+    if (!message) { this.note = "Please provide a commit message."; this.input.focus(); cx.notify(); return; }
+    if (staged.length) return this.act(cx, [["commit", "-q", "-m", message]], () => this.input.set_value(""));
+    confirm({
+      title: "There are no staged changes to commit.", detail: "Would you like to stage all your changes and commit them directly?",
+      primary: "Yes", root: this.root, on: this.on, steps: [["add", "-A"], ["commit", "-q", "-m", message]], commit: true,
+    });
+  }
+
+  open(row, { file = false } = {}) {
+    const f = row.file;
+    openDiff({ root: this.root, on: this.on, path: f.path, group: row.group, untracked: Boolean(f.untracked), deleted: f.letter === "D", file });
+  }
+
+  // The requests from elsewhere: the side bar title's buttons, the dialog's commit, a dialog's change.
+  takeRequests(cx) {
+    const req = shared(REQUEST);
+    if (req && req.at > this.request) {
+      this.request = req.at;
+      if (req.what === "commit") this.commit(cx); else this.refresh(cx);
+    }
+    const committed = shared(COMMITTED) ?? 0;
+    if (committed > this.committed) { this.committed = committed; this.input.set_value(""); }
+    const dirty = shared(DIRTY) ?? 0;
+    if (dirty > this.dirty) { this.dirty = dirty; this.refresh(cx); }
+  }
+
+  action(g, id, glyph, label, run) {
+    return tip(toolbarHover(div().id(id).size(22).flex().flex_none().items_center().justify_center().rounded(5), g)
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_click((_e, cx) => { cx.stop_propagation(); hideTip(cx); run(cx); })
+      .child(icon(glyph, 16).text_color(g.icon)), id, label);
+  }
+
+  // The hover buttons: VS Code's inline actions for a resource, a folder or a group.
+  actions(g, row, files) {
+    const out = [];
+    if (row.kind === "file" && !row.file.deleted) out.push(this.action(g, `${row.key}-open`, "file-symlink", "Open File", () => this.open(row, { file: true })));
+    if (row.group === "staged") out.push(this.action(g, `${row.key}-unstage`, "minus", row.kind === "group" ? "Unstage All Changes" : "Unstage Changes", cx => this.unstage(cx, files)));
+    else {
+      if (row.group === "changes") out.push(this.action(g, `${row.key}-discard`, "undo-2", row.kind === "group" ? "Discard All Changes" : "Discard Changes", () => this.discard(files)));
+      out.push(this.action(g, `${row.key}-stage`, "plus", row.kind === "group" ? "Stage All Changes" : "Stage Changes", cx => this.stage(cx, files)));
+    }
+    return out;
+  }
+
+  row(t, g, row) {
+    const on = this.selected === row.key, hover = this.hovered === row.key;
+    const files = row.kind === "group" ? this.groups[row.group] : row.files;
+    const letter = row.kind === "file" ? row.file.letter : null;
+    const open = row.kind !== "file" && row.open;
+    return h_flex().id(`vsc-scm-${row.key}`).h(ROW).flex_none().mx(5).pl(10 + INDENT * row.depth).pr(6).items_center().rounded(4)
+      .text_color(on ? g.selectionForeground : t.foreground)
+      .when(on, el => el.bg(t.selected)).when(!on, el => el.hover(s => s.bg(t.hover)))
+      .on_hover((h, cx) => { if (h) this.hovered = row.key; else if (this.hovered === row.key) this.hovered = null; cx.notify(); })
+      .on_click((_e, cx) => {
+        if (row.kind === "file") { this.selected = row.key; this.open(row); }
+        else if (this.collapsed.has(row.key)) this.collapsed.delete(row.key);
+        else this.collapsed.add(row.key);
+        cx.notify();
+      })
+      .child(div().w(TWISTIE).h(ROW).flex().flex_none().items_center().justify_center()
+        .when(row.kind !== "file", el => el.child(icon(open ? "chevron-down" : "chevron-right", 16).text_color(g.icon))))
+      .when(row.kind !== "group", el => el.child(div().pl(4).child(icon(row.kind === "dir" ? (open ? "folder-open" : "folder") : "file", 16).text_color(g.icon))))
+      .child(div().flex_1().min_w(0).pl(row.kind === "group" ? 5 : 7).truncate()
+        .when(letter === "D", el => el.line_through())
+        .child(row.kind === "group" ? row.label : row.name))
+      .when(hover || on, el => el.child(h_flex().flex_none().children(this.actions(g, row, files))))
+      // A file's letter, a folder's dot in its first file's color, a group's count badge.
+      .when(Boolean(letter), el => el.child(div().w(18).flex_none().text_right().pr(6).text_size(12).font_medium()
+        .text_color(g.git[letter] ?? t.muted).child(letter)))
+      .when(row.kind === "dir", el => el.child(div().w(18).h(ROW).flex().flex_none().items_center().justify_end().pr(5)
+        .child(div().size(5).rounded_full().bg(g.git[row.files[0]?.letter] ?? t.muted))))
+      .when(row.kind === "group", el => el.child(div().ml(4).h(18).min_w(18).px(5).flex().flex_none().items_center().justify_center()
+        .rounded_full().bg(g.badge).text_color(g.badgeForeground).text_size(11).child(String(files.length))));
+  }
+
+  rows() {
+    const out = [];
+    for (const { id, label } of GROUPS) {
+      const files = this.groups[id];
+      if (!files.length) continue;
+      const key = `${id}:`, open = !this.collapsed.has(key);
+      out.push({ kind: "group", group: id, key, label, depth: 0, open });
+      if (open) flatten(id, tree(files), "", 1, out, this.collapsed);
+    }
+    return out;
+  }
+
+  render(cx) {
+    this.takeRequests(cx);
+    const here = location();
+    if (here && JSON.stringify([here.cwd, here.on]) !== this.context) this.refresh(cx);
+    const t = theme(), g = gh(t);
+    const rows = this.rows();
+    return v_flex().id("vsc-scm").size_full().min_h(0).text_size(13).text_color(t.foreground)
+      .on_key_down((e, cx) => {
+        // Ctrl+Enter (Cmd+Enter on a Mac) commits, as in VS Code; Enter alone starts a new line.
+        if (e.key === "enter" && (e.modifiers.control || e.modifiers.platform)) { cx.stop_propagation(); this.commit(cx); }
+      })
+      .child(v_flex().flex_none().px(13).pt(4).gap(10)
+        .child(div().id("vsc-scm-message").min_h(26).px(7).py(3).rounded(4).bg(g.inputBackground).border_1()
+          .border_color(this.typing ? g.focusBorder : g.inputBorder).text_color(g.inputForeground).cursor_text()
+          .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+          .child(Textarea.new(this.input)))
+        .child(div().id("vsc-scm-commit").h(24).flex().items_center().justify_center().gap(4).rounded(4)
+          .bg(g.button).text_color(g.buttonForeground).hover(s => s.bg(g.buttonHover))
+          .when(this.busy, el => el.opacity(0.6))
+          .on_click((_e, cx) => this.commit(cx))
+          .child(icon("check", 16).text_color(g.buttonForeground)).child("Commit")))
+      .when(Boolean(this.note), el => el.child(div().px(13).pt(6).text_size(12).text_color(g.git.D).child(this.note)))
+      .child(div().flex_1().min_h(0).mt(6).relative()
+        .child(v_flex().id("vsc-scm-list").absolute().inset_0().overflow_y_scroll()
+          .children(rows.map(r => this.row(t, g, r)))
+          .when(!rows.length, el => el.child(div().px(13).py(4).text_color(t.muted)
+            .child(this.error ?? (this.loading && !this.root ? "Loading…" : "No changes")))))
+        .child(Scrollbar.vertical("vsc-scm-list").absolute().inset_0()));
+  }
+}
+
+// The side bar title's buttons in Source Control (VS Code's Commit and Refresh).
+export const requestScm = what => setShared(REQUEST, { what, at: Date.now() });
+
+// A question before a change that can't be undone (or one that commits everything), in VS Code's
+// words. The dialog runs the git steps itself, then tells the view.
+function confirm(p) {
+  openOverlay({ mod: "vscode", kind: "dialog", width: 460, height: 168, props: { part: "confirm", ...p } });
+}
+
+export class ConfirmView {
+  constructor(cx) {
+    this.focus = cx.focus_handle();
+    this.focus.focus();
+    this.busy = false; this.error = null;
+  }
+
+  run(cx) {
+    const p = props();
+    if (this.busy) return;
+    this.busy = true; this.error = null;
+    cx.spawn(async cx => {
+      try {
+        for (const args of p.steps) await git(p.root, p.on, args);
+        if (p.commit) setShared(COMMITTED, Date.now());
+        setShared(DIRTY, Date.now());
+        closeOverlay(p.overlay);
+      } catch (e) {
+        this.busy = false; this.error = String(e.message ?? e);
+        setShared(DIRTY, Date.now());
+        cx.notify();
+      }
+    });
+    cx.notify();
+  }
+
+  render() {
+    const t = theme(), g = gh(t), p = props() ?? {};
+    const button = (id, label, primary, click) => div().id(id).h(26).px(12).flex().items_center().rounded(4)
+      .bg(primary ? g.button : t.raised).text_color(primary ? g.buttonForeground : t.foreground)
+      .when(primary, el => el.hover(s => s.bg(g.buttonHover))).when(!primary, el => el.hover(s => s.bg(t.hover)))
+      .on_click((_e, cx) => click(cx)).child(label);
+    return v_flex().id("vsc-confirm").track_focus(this.focus).size_full().p(20).gap(8).bg(t.popover).text_size(13)
+      .on_key_down((e, cx) => {
+        if (e.key === "enter") this.run(cx);
+        else if (e.key === "escape") closeOverlay(p.overlay);
+        else return;
+        cx.stop_propagation();
+      })
+      .child(div().font_semibold().text_color(t.foreground).child(p.title ?? "Are you sure?"))
+      .child(div().text_color(t.muted).child(this.error ?? p.detail ?? ""))
+      .child(div().flex_1())
+      .child(h_flex().justify_end().gap(8)
+        .child(button("vsc-confirm-yes", this.busy ? "Working…" : p.primary ?? "OK", true, cx => this.run(cx)))
+        .child(button("vsc-confirm-no", "Cancel", false, () => closeOverlay(p.overlay))));
+  }
+}
+
+// The diff (or file) tab. One tab is reused, as VS Code's preview editor: a click on another file
+// shows that one in it and renames it ("name (Working Tree)", "name (Index)").
+export function openDiff(entry) {
+  const base = entry.path.split("/").pop();
+  const name = entry.file || entry.untracked ? base : `${base} (${entry.group === "staged" ? "Index" : "Working Tree"})`;
+  setShared(DIFF, { ...entry, at: Date.now() });
+  // The tab holding this mod as a pane is the diff tab (the side bar's parts are layout slots, not
+  // panes): asked afresh each time, so no other tab is ever renamed.
+  const tab = panes().find(p => p.mod === "vscode")?.tab;
+  if (tab) { run("tab.rename", { id: tab, name }); run("tab.select", { id: tab }); return; }
+  run("tab.new", { mod: "vscode", props: { part: "diff" }, name });
+}
+
+const LANGUAGES = {
+  js: "javascript", mjs: "javascript", cjs: "javascript", jsx: "javascript", ts: "typescript", tsx: "typescript",
+  json: "json", md: "markdown", py: "python", rs: "rust", go: "go", sh: "bash", bash: "bash", zsh: "bash",
+  css: "css", html: "html", toml: "toml", yml: "yaml", yaml: "yaml", c: "c", h: "c", cpp: "cpp", java: "java",
+};
+
+// Numbers each diff line once (the new side's numbers; removed lines the old side's).
+function diffRows(text) {
+  let old = 0, next = 0;
+  const lines = text.replace(/\n$/, "").split("\n");
+  const first = lines.findIndex(l => l.startsWith("@@"));
+  return (first < 0 ? [] : lines.slice(first)).slice(0, 5000).map(line => {
+    const hunk = /^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(line);
+    if (hunk) { old = Number(hunk[1]); next = Number(hunk[2]); return { kind: "@", text: line }; }
+    const kind = line[0], body = line.slice(1).replace(/\t/g, "  ") || " ";
+    if (kind === "-") return { kind, number: old++, text: body };
+    if (kind === "+") return { kind, number: next++, text: body };
+    if (kind === "\\") return { kind: "@", text: line };
+    old++; return { kind: " ", number: next++, text: body };
+  });
+}
+
+export class DiffView {
+  constructor(cx) {
+    this.key = null; this.rows = []; this.editor = null; this.message = null;
+    // A diff follows the file as it changes; a file view keeps its place (and isn't reloaded).
+    cx.timer.every(2000, cx => {
+      const entry = shared(DIFF);
+      if (entry && !entry.file && !entry.untracked) { this.key = null; cx.notify(); }
+    });
+  }
+
+  close() { this.editor?.release(); }
+
+  load(entry, cx) {
+    const key = this.key;
+    cx.spawn(async cx => {
+      let rows = [], message = null, editor = null;
+      try {
+        const path = `${entry.root}/${entry.path}`;
+        if (entry.file || entry.untracked) {
+          const text = await readTextFile(path, { on: entry.on });
+          if (text.includes("\0")) message = "Binary file";
+          else {
+            const t = theme();
+            editor = EditorState.new({
+              value: text.slice(0, 2_000_000), readonly: true, language: LANGUAGES[path.split(".").pop()?.toLowerCase()],
+              font_family: settings().font_family, font_size: settings().font_size,
+              syntax: { keyword: t.ansi5, string: t.ansi2, comment: t.dim, function: t.ansi4, type: t.ansi6, number: t.ansi3, constant: t.ansi3, boolean: t.ansi3 },
+            });
+          }
+        } else {
+          const args = ["diff", "--no-color", "--no-ext-diff", ...(entry.group === "staged" ? ["--cached"] : []), "--", entry.path];
+          rows = diffRows(await git(entry.root, entry.on, args, { read: true }));
+          if (!rows.length) message = "No changes";
+        }
+      } catch (e) { message = String(e.message ?? e); }
+      if (this.key !== key && this.key !== null) { editor?.release(); return; } // a newer one is on its way
+      if (!editor && this.editor && !message && JSON.stringify(rows) === JSON.stringify(this.rows)) return;
+      this.editor?.release();
+      this.rows = rows; this.message = message; this.editor = editor;
+      cx.notify();
+    });
+  }
+
+  render(cx) {
+    const entry = shared(DIFF);
+    const key = JSON.stringify(entry);
+    if (entry && key !== this.key) { this.key = key; this.load(entry, cx); }
+    const t = theme(), g = gh(t), size = settings().font_size ?? 14, height = Math.round(size * 1.5);
+    const gutter = Math.ceil(Math.max(3, String(Math.max(0, ...this.rows.map(r => r.number ?? 0))).length) * size * 0.65) + 20;
+    if (this.editor) return div().id("vsc-file").size_full().bg(t.background).child(Editor.new(this.editor).size_full());
+    return div().id("vsc-diff").size_full().relative().bg(t.background).text_color(t.foreground)
+      .font_family(settings().font_family ?? "monospace").text_size(size)
+      .when(Boolean(this.message) || !entry, el => el.child(div().p(12).text_color(t.muted).text_size(13).child(this.message ?? "No file")))
+      .when(this.rows.length > 0, el => el
+        .child(v_virtual_list("vsc-diff-rows", this.rows.length, height, i => String(i), range =>
+          this.rows.slice(range.start, range.end).map(({ kind, number, text }) => h_flex().w_full().h(height).flex_none()
+            .when(kind === "+", e => e.bg(g.inserted)).when(kind === "-", e => e.bg(g.removed))
+            .when(kind === "@", e => e.text_color(t.dim))
+            .child(div().w(gutter).flex_none().pr(12).text_right().whitespace_nowrap().text_color(g.lineNumber).child(number === undefined ? "" : String(number)))
+            .child(div().w(16).flex_none().text_color(t.dim).child(kind === "+" || kind === "-" ? kind : ""))
+            .child(div().flex_1().min_w(0).truncate().child(text)))).size_full())
+        .child(Scrollbar.vertical("vsc-diff-rows").viewport_from_layout().absolute().inset_0()));
+  }
+}

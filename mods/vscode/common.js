@@ -165,6 +165,28 @@ export function gh(t) {
     icon: v["icon.foreground"] ?? t.muted,
     toolbarHover: v["toolbar.hoverBackground"] ?? t.hover,
     toolbarOutline: v["toolbar.hoverOutline"] ?? "#00000000",
+    // Source Control
+    git: {
+      M: v["gitDecoration.modifiedResourceForeground"] ?? t.blocked,
+      A: v["gitDecoration.addedResourceForeground"] ?? t.done,
+      D: v["gitDecoration.deletedResourceForeground"] ?? t.blocked,
+      U: v["gitDecoration.untrackedResourceForeground"] ?? t.done,
+      "!": v["gitDecoration.conflictingResourceForeground"] ?? t.working,
+    },
+    badge: v["badge.background"] ?? t.accent,
+    badgeForeground: v["badge.foreground"] ?? t.accent_foreground,
+    inputBackground: v["input.background"] ?? t.raised,
+    inputForeground: v["input.foreground"] ?? t.foreground,
+    inputBorder: v["input.border"] ?? t.border,
+    placeholder: v["input.placeholderForeground"] ?? t.dim,
+    button: v["button.background"] ?? t.solid,
+    buttonForeground: v["button.foreground"] ?? t.solid_foreground,
+    buttonHover: v["button.hoverBackground"] ?? t.solid,
+    selectionForeground: v["list.activeSelectionForeground"] ?? t.foreground,
+    focusBorder: v["focusBorder"] ?? t.ring,
+    inserted: v["diffEditor.insertedLineBackground"] ?? "#9bb95533",
+    removed: v["diffEditor.removedLineBackground"] ?? "#ff000033",
+    lineNumber: v["editorLineNumber.foreground"] ?? t.dim,
   };
 }
 

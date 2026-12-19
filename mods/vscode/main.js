@@ -1,12 +1,14 @@
 // A VS Code-style shell for Herdr, colored by the GitHub Light / GitHub Dark themes.
 // One mod, several parts, picked by props().part: titlebar, activity, sidehead, tabs, crumbs,
-// status, menu (the drop-down menus it opens) and watch (rides along with herdr's own popups).
+// status, menu (the drop-down menus it opens), watch (rides along with herdr's own popups), scm
+// (Source Control), diff (its diff or file tab) and confirm (its questions).
 import { View, div } from "gpui-kit";
 import { nextCommand, props } from "herdr";
 import { onCommand, popupClosed } from "./common.js";
 import { ActivityBar, SideHead } from "./activity.js";
 import { Crumbs } from "./crumbs.js";
 import { MenuView } from "./menu.js";
+import { ConfirmView, DiffView, SourceControl } from "./scm.js";
 import { StatusBar } from "./status.js";
 import { Tabs } from "./tabs.js";
 import { TitleBar } from "./titlebar.js";
@@ -25,6 +27,9 @@ export default class VSCodeShell extends View {
       case "status": this.view = new StatusBar(); break;
       case "menu": this.view = new MenuView(cx); break;
       case "watch": this.view = new Watch(); break;
+      case "scm": this.view = new SourceControl(cx); break;
+      case "diff": this.view = new DiffView(cx); break;
+      case "confirm": this.view = new ConfirmView(cx); break;
       default: this.view = null;
     }
     // Key commands ("vscode.<name>" in keys.json) reach every shown copy; onCommand acts once.

@@ -2,7 +2,7 @@
 // breadcrumb.foreground for the trail, breadcrumb.focusForeground for the focused pane's name.
 import { div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { panes, props, run, theme } from "herdr";
+import { panes, props, run, shared, theme } from "herdr";
 import { gh, hideTip, icon, inkOn, mix, tildify, tip, toolbarHover } from "./common.js";
 
 // Over a program's own background, ink that reads on it.
@@ -40,6 +40,9 @@ export class Crumbs {
     // Long paths keep their last three folders, as breadcrumbs scrolled to the end would.
     let parts = folder ? folder.split("/").filter((s, i) => s || i === 0).map(s => s || "/") : [];
     if (parts.length > 4) parts = ["…", ...parts.slice(-3)];
+    // Source Control's diff tab: the file's path in its repository, as VS Code's breadcrumbs.
+    const diff = p.mod === "vscode" ? shared("vscode.scm.diff") : null;
+    if (diff) parts = diff.path.split("/");
     const sep = () => icon("chevron-right", 12).text_color(t.dim);
     const pic = p.program?.icon
       ? (p.program.tint ? svg(p.program.icon).size(14).flex_none().text_color(p.focused ? t.foreground : t.muted) : image(p.program.icon).size(14).flex_none())
@@ -52,11 +55,11 @@ export class Crumbs {
       .text_size(12.5).text_color(t.muted)
       .on_hover((h, cx) => { this.hovered = h; cx.notify(); })
       .on_click(() => run("pane.focus", { pane }))
-      .when(Boolean(pic), el => el.child(div().flex_none().mr(2).opacity(p.focused || background ? 1 : 0.7).child(pic)))
-      .child(div().flex_none().max_w(240).truncate().text_color(p.focused ? t.foreground : t.muted).child(name))
-      .children(parts.flatMap((part, i) => [sep(), div().flex_none().max_w(200).truncate()
+      .when(Boolean(pic) && !diff, el => el.child(div().flex_none().mr(2).opacity(p.focused || background ? 1 : 0.7).child(pic)))
+      .when(!diff, el => el.child(div().flex_none().max_w(240).truncate().text_color(p.focused ? t.foreground : t.muted).child(name)))
+      .children(parts.flatMap((part, i) => [...(diff && i === 0 ? [] : [sep()]), div().flex_none().max_w(200).truncate()
         .when(i === parts.length - 1 && p.focused, el => el.text_color(t.foreground)).child(part)]))
-      .when(Boolean(p.branch), el => el.child(sep()).child(h_flex().flex_none().gap(4).items_center()
+      .when(Boolean(p.branch) && !diff, el => el.child(sep()).child(h_flex().flex_none().gap(4).items_center()
         .child(icon("git-branch", 12)).child(div().max_w(180).truncate().child(p.branch))))
       .child(div().flex_1())
       .when(p.zoomed, el => el.child(tip(div().id(`vsc-zoomed-${pane}`).flex_none().h(16).px(6).flex().items_center().rounded(8)

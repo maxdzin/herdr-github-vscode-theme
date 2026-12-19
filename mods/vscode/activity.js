@@ -4,6 +4,7 @@ import { h_flex, v_flex } from "gpui-base";
 import { agents, theme, updates } from "herdr";
 import { VIEWS, gh, hideTip, icon, sidebarState, tip, tipHover, toggleView, toolbarHover } from "./common.js";
 import { openMachines, openMenu, openNewAgent } from "./menu.js";
+import { requestScm } from "./scm.js";
 
 const stop = (_e, cx) => cx.stop_propagation();
 
@@ -67,12 +68,18 @@ export class SideHead {
     const g = gh(t);
     const { view } = sidebarState();
     const title = VIEWS.find(v => v.id === view)?.title ?? "Explorer";
+    // A toolbar button: icon.foreground, over toolbar.hoverBackground on hover.
+    const button = (id, glyph, label, down) => tip(toolbarHover(div().id(id).size(24).flex().items_center().justify_center().rounded(5), g)
+      .accessibility_label(label)
+      .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); hideTip(cx); down(e, cx); })
+      .child(icon(glyph, 16).text_color(g.icon)), id, label);
     return h_flex().id("vsc-sidehead").size_full().pl(12).pr(6).items_center().justify_between()
       .child(div().text_size(13).font_semibold().text_color(t.foreground).child(title))
-      // A toolbar button: icon.foreground, over toolbar.hoverBackground on hover.
-      .child(tip(toolbarHover(div().id("vsc-side-more").size(24).flex().items_center().justify_center().rounded(5), g)
-        .accessibility_label("More Actions…")
-        .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); hideTip(cx); openMenu("side", e); })
-        .child(icon("ellipsis", 16).text_color(g.icon)), "side-more", "More Actions…"));
+      .child(h_flex().items_center()
+        // Source Control's title actions, as VS Code's: Commit and Refresh.
+        .when(view === "changes", el => el
+          .child(button("vsc-scm-commit-title", "check", "Commit", () => requestScm("commit")))
+          .child(button("vsc-scm-refresh", "refresh-cw", "Refresh", () => requestScm("refresh"))))
+        .child(button("vsc-side-more", "ellipsis", "More Actions…", e => openMenu("side", e))));
   }
 }

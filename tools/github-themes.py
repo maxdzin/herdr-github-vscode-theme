@@ -41,7 +41,8 @@ BASE = {"list.": "sideBar.background", "editorWidget.border": "editorWidget.back
 TRANSPARENT = "#00000000"
 
 # VS Code keys the mod gets with their alpha, as VS Code draws them over whatever is underneath.
-TRANSLUCENT = {"toolbar.hoverBackground", "toolbar.hoverOutline", "menu.border", "menu.selectionBorder"}
+TRANSLUCENT = {"toolbar.hoverBackground", "toolbar.hoverOutline", "menu.border", "menu.selectionBorder",
+               "diffEditor.insertedLineBackground", "diffEditor.removedLineBackground"}
 
 # VS Code's own defaults (as of 1.151) for keys no GitHub theme sets, which other keys fall back
 # to. They depend on the theme's type, its uiTheme in the source's package.json: vs, vs-dark, or
@@ -71,6 +72,9 @@ def vscode_defaults(c, ui):
         # menus: no border but in hc, and separators in the foreground at 20% (laid over the menu)
         "menu.border": c.get("contrastBorder", border) if hc else TRANSPARENT,
         "menu.selectionBorder": active or TRANSPARENT,  # the focused item's outline (hc: dashed under the pointer)
+        # a diff's added and removed lines (hc: none)
+        "diffEditor.insertedLineBackground": None if hc else "#9bb95533",
+        "diffEditor.removedLineBackground": None if hc else "#ff000033",
         "menu.separatorBackground": c.get("contrastBorder", border) if hc else full(c["foreground"])[:7] + "33",
         # the modern UI's card outline: the foreground at 15%, made opaque over the side bar in a
         # dark theme and over the editor in a light one; contrastBorder if hc
@@ -132,6 +136,27 @@ VSCODE = {
     "list.hoverBackground": {"from": "list.hoverBackground", "over": "dropdown.background"},
     "list.hoverForeground": ["list.hoverForeground", "dropdown.foreground"],
     "menu.selectionBorder": "menu.selectionBorder",
+    # Source Control: status letters, count badges, the message box and the Commit button
+    "gitDecoration.modifiedResourceForeground": "gitDecoration.modifiedResourceForeground",
+    "gitDecoration.addedResourceForeground": "gitDecoration.addedResourceForeground",
+    "gitDecoration.deletedResourceForeground": "gitDecoration.deletedResourceForeground",
+    "gitDecoration.untrackedResourceForeground": "gitDecoration.untrackedResourceForeground",
+    "gitDecoration.conflictingResourceForeground": "gitDecoration.conflictingResourceForeground",
+    "badge.background": "badge.background",
+    "badge.foreground": "badge.foreground",
+    "input.background": "input.background",
+    "input.foreground": "input.foreground",
+    "input.border": "input.border",
+    "input.placeholderForeground": "input.placeholderForeground",
+    "button.background": "button.background",
+    "button.foreground": "button.foreground",
+    "button.hoverBackground": "button.hoverBackground",
+    "list.activeSelectionForeground": "list.activeSelectionForeground",
+    "focusBorder": "focusBorder",  # also list.focusOutline's default
+    # the diff tab: added and removed lines (translucent, over the editor), line numbers
+    "diffEditor.insertedLineBackground": ["diffEditor.insertedLineBackground", "diffEditor.insertedTextBackground"],
+    "diffEditor.removedLineBackground": ["diffEditor.removedLineBackground", "diffEditor.removedTextBackground"],
+    "editorLineNumber.foreground": "editorLineNumber.foreground",
     "menu.separatorBackground": "menu.separatorBackground",
     "menu.border": "menu.border",
     "editorHoverWidget.background": "editorWidget.background",  # VS Code's default

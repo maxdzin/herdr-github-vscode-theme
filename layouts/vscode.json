@@ -239,9 +239,9 @@
                       "id": "changes",
                       "type": "block",
                       "content": {
-                        "mod": "changes",
+                        "mod": "vscode",
                         "props": {
-                          "bare": true
+                          "part": "scm"
                         }
                       }
                     }
