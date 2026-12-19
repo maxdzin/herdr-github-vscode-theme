@@ -33,13 +33,15 @@ VARIANTS = {
 }
 
 # Herdr colors are opaque. A translucent VS Code color is laid over what VS Code draws it on:
-# list colors over the side bar, the hover border over the hover, everything else over the editor.
-BASE = {"list.": "sideBar.background", "editorWidget.border": "editorWidget.background"}
+# list colors over the side bar, the hover border over the hover, the menu separator over the
+# menu, everything else over the editor.
+BASE = {"list.": "sideBar.background", "editorWidget.border": "editorWidget.background",
+        "menu.separatorBackground": "dropdown.background"}
 
 TRANSPARENT = "#00000000"
 
 # VS Code keys the mod gets with their alpha, as VS Code draws them over whatever is underneath.
-TRANSLUCENT = {"toolbar.hoverBackground", "toolbar.hoverOutline"}
+TRANSLUCENT = {"toolbar.hoverBackground", "toolbar.hoverOutline", "menu.border", "menu.selectionBorder"}
 
 # VS Code's own defaults (as of 1.151) for keys no GitHub theme sets, which other keys fall back
 # to. They depend on the theme's type, its uiTheme in the source's package.json: vs, vs-dark, or
@@ -66,6 +68,10 @@ def vscode_defaults(c, ui):
         # a toolbar button's hover: a translucent background, or in hc a dashed outline instead
         "toolbar.hoverBackground": {"vs": "#b8b8b850", "vs-dark": "#5a5d5e50"}.get(ui, TRANSPARENT),
         "toolbar.hoverOutline": active or TRANSPARENT,
+        # menus: no border but in hc, and separators in the foreground at 20% (laid over the menu)
+        "menu.border": c.get("contrastBorder", border) if hc else TRANSPARENT,
+        "menu.selectionBorder": active or TRANSPARENT,  # the focused item's outline (hc: dashed under the pointer)
+        "menu.separatorBackground": c.get("contrastBorder", border) if hc else full(c["foreground"])[:7] + "33",
         # the modern UI's card outline: the foreground at 15%, made opaque over the side bar in a
         # dark theme and over the editor in a light one; contrastBorder if hc
         "surface.border": c.get("contrastBorder", border) if hc else
@@ -120,7 +126,14 @@ VSCODE = {
     "titleBar.inactiveForeground": "titleBar.inactiveForeground",
     "menu.background": "dropdown.background",  # VS Code's default for menu.*
     "menu.foreground": "dropdown.foreground",
-    "menu.selectionBackground": "list.activeSelectionBackground",
+    # A menu's focused (hovered) item: VS Code 1.151's menus (defaultMenuStyles) use the list hover
+    # colors for it, not menu.selection*; list.hoverForeground falls back to the menu's foreground.
+    # The background is laid over the menu, which is what VS Code draws it on.
+    "list.hoverBackground": {"from": "list.hoverBackground", "over": "dropdown.background"},
+    "list.hoverForeground": ["list.hoverForeground", "dropdown.foreground"],
+    "menu.selectionBorder": "menu.selectionBorder",
+    "menu.separatorBackground": "menu.separatorBackground",
+    "menu.border": "menu.border",
     "editorHoverWidget.background": "editorWidget.background",  # VS Code's default
     "editorHoverWidget.foreground": "editorWidget.foreground",  # VS Code's default
     # VS Code's default; screenshots with GitHub Light and GitHub Dark match it to within 1
@@ -148,11 +161,14 @@ def over(c, base):
 def build(src, ui):
     c = {k: v for k, v in vscode_defaults(src["colors"], ui).items() if v} | src["colors"]
     def get(keys):
+        # keys: a key, keys to try in turn, or {"from": key, "over": key} for one laid over another
+        under = keys.get("over") if isinstance(keys, dict) else None
+        keys = keys["from"] if isinstance(keys, dict) else keys
         for key in [keys] if isinstance(keys, str) else keys:
             if key in TRANSLUCENT and key in c:
                 return full(c[key])
             if key in c:
-                base = next((c[b] for p, b in BASE.items() if key.startswith(p)), c["editor.background"])
+                base = c[under] if under else next((c[b] for p, b in BASE.items() if key.startswith(p)), c["editor.background"])
                 return over(c[key], base)
         sys.exit(f'{src["name"]}: none of {keys}')
     theme = {k: get(v) for k, v in TERMINAL.items()}

@@ -72,7 +72,7 @@ export class SideHead {
       // A toolbar button: icon.foreground, over toolbar.hoverBackground on hover.
       .child(tip(toolbarHover(div().id("vsc-side-more").size(24).flex().items_center().justify_center().rounded(5), g)
         .accessibility_label("More Actions…")
-        .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); hideTip(cx); openMenu("side", e, { width: 230 }); })
+        .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); hideTip(cx); openMenu("side", e); })
         .child(icon("ellipsis", 16).text_color(g.icon)), "side-more", "More Actions…"));
   }
 }

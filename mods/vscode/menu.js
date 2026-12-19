@@ -1,7 +1,7 @@
 // Drop-down menus: the title bar's menu bar, the gear in the activity bar and the "..." buttons.
 import { div } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { closeOverlay, knownAgents, machines, openOverlay, props, run, setShared, shared, spaces, theme } from "herdr";
+import { closeOverlay, knownAgents, layouts, machines, openOverlay, props, run, settings, setShared, shared, spaces, theme, themes } from "herdr";
 import { gh, icon, openForeign, popupClosed, setSidebar, shortcutFor, toggleSidebar, togglePopup, toggleView } from "./common.js";
 
 const SEP = "-";
@@ -131,9 +131,8 @@ export const MENUS = {
     SEP,
     item("Settings", "app.settings"),
     item("Keyboard Shortcuts", "app.help"),
-    item("Themes", "app.settings", { section: "look" }, "app.settings:look"),
+    { label: "Themes", sub: "themes" },
     SEP,
-    item("Switch Layout", "layout.switch"),
     item("Check for Updates…", "app.check_updates"),
   ],
   side: [
@@ -156,17 +155,98 @@ export const MENUS = {
   ],
 };
 
+// Submenus, built when they open: an item `{ label, sub: "<name>" }` opens one beside it.
+// Themes: the ones `app.theme` can show now. It sets the half of the layout's theme for the
+// theme's lightness, so (as herdr's palette does) a dark window offers the dark themes and a
+// light one the light themes; a theme named like another layout is that layout's own.
+const themeLabel = name => name.replace(/[-_]+/g, " ").replace(/(^|\s)\p{L}/gu, c => c.toUpperCase())
+  .replace(/\bGithub\b/g, "GitHub");
+
+const SUBMENUS = {
+  themes() {
+    const s = settings() ?? {};
+    const dark = Boolean(s.dark);
+    const current = dark ? s.theme_dark : s.theme_light;
+    const shown = layouts();
+    return [
+      ...themes()
+        .filter(x => Boolean(x.light) !== dark && (x.name === shared("layout") || !shown.includes(x.name)))
+        .map(({ name }) => ({ ...item(themeLabel(name), "app.theme", { name }, null), check: name === current })),
+      SEP,
+      item("Browse Themes…", "app.settings", { section: "look" }, "app.settings:look"),
+    ];
+  },
+};
+const subItems = name => SUBMENUS[name]?.() ?? [];
+
 export const MENUBAR = [["space", "Space"], ["tab", "Tab"], ["pane", "Pane"], ["terminal", "Terminal"], ["view", "View"], ["help", "Help"]];
 
-const ROW = 26, GAP = 9, PAD = 4;
-export const menuHeight = name => (MENUS[name] ?? []).reduce((h, it) => h + (it === SEP ? GAP : ROW), PAD * 2 + 2);
+// VS Code's menus (the CSS in its menu.ts, 13px text): 4px above and below the items; an item
+// 24px tall, 4px in from either side, 6px corners; its label and keybinding (at 70%) 2em (26px) in
+// from either side; a check mark centered in the label's first 2em; a submenu's chevron 14px in
+// from the right; separators 1px across the whole menu with 5px either side, in
+// menu.separatorBackground; the menu 8px round, at least 160px wide, sized to its items, with a
+// menu.border only in high contrast (none otherwise).
+const ROW = 24, SEP_H = 11, PAD = 4, INSET = 4, EM2 = 26, CHEVRON = 16, CHEVRON_PAD = 7, MIN_W = 160;
+// gpui can't measure text before it draws it, so a menu's width comes from an estimate: herdr's UI
+// font at 13px, per kind of character (fitted to labels it drew, within 2px), plus 4px of room,
+// as a label that doesn't fit is cut short.
+const NARROW = new Set("iljtfrI.,:;'!| "), WIDE = new Set("mwMW…");
+const textWidth = text => Math.ceil([...text].reduce((w, ch) =>
+  w + (NARROW.has(ch) ? 4.4 : WIDE.has(ch) ? 11.2 : ch !== ch.toLowerCase() ? 8.8 : 6.7), 4));
+const bordered = g => g.menuBorder !== "#00000000";
+const listHeight = (items, g) => items.reduce((h, it) => h + (it === SEP ? SEP_H : ROW), PAD * 2 + (bordered(g) ? 2 : 0));
+const listWidth = (items, g) => Math.max(MIN_W, ...items.filter(it => it !== SEP).map(it => {
+  const key = it.key ? shortcutFor(it.key) : "";
+  return INSET + EM2 + textWidth(it.label) + EM2 + (key ? EM2 + textWidth(key) + EM2 : 0) + (it.sub ? CHEVRON + CHEVRON_PAD : 0) + INSET;
+})) + (bordered(g) ? 2 : 0);
+export const menuHeight = name => listHeight(MENUS[name] ?? [], gh(theme()));
+
+// The popup draws the menu itself, so a submenu can sit outside the menu, as VS Code's does: 1px
+// right of it, its first item level with the item that opened it, moved up if it would run past
+// the window. One popup holds both, plus SHADOW px of room around them for the shadows. Herdr
+// keeps a popup MARGIN px inside the window and moves it in otherwise, which would move the menu
+// off its item, so it's kept in here first.
+const SUB_GAP = 1, SHADOW = 10, MARGIN = 6;
+
+function placeMenu(name, at) {
+  const g = gh(theme());
+  const vp = globalThis.window?.viewport_size?.() ?? { width: 1e5, height: 1e5 };
+  const items = MENUS[name] ?? [];
+  const menu = { x: at.x, y: at.y, w: listWidth(items, g), h: listHeight(items, g) };
+  const edge = (bordered(g) ? 1 : 0) + PAD;
+  const subs = {};
+  let y = edge;
+  items.forEach((it, i) => {
+    if (it !== SEP && it.sub) { // (a string has .sub too)
+      const list = subItems(it.sub), h = listHeight(list, g);
+      const lowest = vp.height - MARGIN - SHADOW - h, highest = MARGIN + SHADOW;
+      subs[i] = { x: at.x + menu.w + SUB_GAP, y: Math.max(highest, Math.min(at.y + y - edge, lowest)), w: listWidth(list, g), h };
+    }
+    y += it === SEP ? SEP_H : ROW;
+  });
+  const boxes = [menu, ...Object.values(subs)];
+  const left = Math.min(...boxes.map(b => b.x)) - SHADOW, top = Math.min(...boxes.map(b => b.y)) - SHADOW;
+  const right = Math.max(...boxes.map(b => b.x + b.w)) + SHADOW, bottom = Math.max(...boxes.map(b => b.y + b.h)) + SHADOW;
+  // Past the window's right or bottom edge (or its left or top): the whole popup moves back in.
+  const shift = (lo, hi, size) => hi > size - MARGIN ? Math.max(size - MARGIN - hi, MARGIN - lo) : lo < MARGIN ? MARGIN - lo : 0;
+  const rel = b => ({ ...b, x: b.x - left, y: b.y - top });
+  return {
+    at: { x: left + shift(left, right, vp.width), y: top + shift(top, bottom, vp.height) },
+    width: right - left, height: bottom - top,
+    box: rel(menu), subs: Object.fromEntries(Object.entries(subs).map(([i, b]) => [i, rel(b)])),
+  };
+}
 
 // Opens a menu under (or, with `above`, over) the element a mouse event came from.
-export function openMenu(name, e, { above = false, beside = null, width = 270 } = {}) {
-  const height = menuHeight(name);
-  const at = anchor(e?.bounds, height, { above, beside, gap: above ? 4 : 2 });
-  return togglePopup(`menu:${name}`, () =>
-    openOverlay({ mod: "vscode", kind: "popup", width, height, at, props: { part: "menu", menu: name } }));
+export function openMenu(name, e, { above = false, beside = null } = {}) {
+  let at = anchor(e?.bounds, menuHeight(name), { above, beside, gap: above ? 4 : 2 });
+  if (at === "pointer") at = globalThis.window?.mouse_position?.() ?? { x: 0, y: 0 };
+  return togglePopup(`menu:${name}`, () => {
+    const p = placeMenu(name, at);
+    return openOverlay({ mod: "vscode", kind: "popup", frame: "none", width: p.width, height: p.height, at: p.at,
+      props: { part: "menu", menu: name, size: { w: p.width, h: p.height }, box: p.box, subs: p.subs } });
+  });
 }
 
 // Herdr's own machines menu (sheet-side): one 31px row per machine plus "Add machine" and
@@ -183,7 +263,9 @@ export function openMachines(key, e, { above = true, beside = null, width = 220 
 export class MenuView {
   constructor(cx) {
     this.name = props()?.menu;
-    this.at = -1;
+    this.at = -1;     // the highlighted item of the menu
+    this.sub = null;  // the item whose submenu is open
+    this.subAt = -1;  // the highlighted item of that submenu; -1 while the keys are on the menu
     this.focus = cx.focus_handle();
     this.focus.focus();
     this.scroll = ScrollHandle.new();
@@ -197,39 +279,95 @@ export class MenuView {
     else run(it.command, it.args ?? {});
   }
 
+  openSub(i, items, cx, { keys = false } = {}) {
+    if (this.sub !== i) this.subAt = -1;
+    this.sub = i;
+    if (keys) {
+      const list = subItems(items[i].sub);
+      const on = list.findIndex(it => it.check);
+      this.subAt = on >= 0 ? on : list.findIndex(it => it !== SEP);
+    }
+    cx.notify();
+  }
+
+  // One menu box, drawn as VS Code draws it (see ROW and the rest above).
+  list(g, items, b, sel, { id, onHover, onPick }) {
+    let box = v_flex().id(id);
+    box = b ? box.absolute().left(b.x).top(b.y).w(b.w).h(b.h) : box.size_full();
+    return box.py(PAD).bg(g.menu).rounded(8).shadow_lg()
+      .when(bordered(g), el => el.border_1().border_color(g.menuBorder))
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .children(items.map((it, i) => {
+        if (it === SEP) return div().h(SEP_H).flex_none().flex().items_center()
+          .child(div().h(1).w_full().bg(g.menuSeparator));
+        const key = it.key ? shortcutFor(it.key) : "";
+        const on = i === sel;
+        const ink = on ? g.menuSelectionForeground : g.menuForeground;
+        return h_flex().id(`${id}-${i}`).relative().h(ROW).flex_none().mx(INSET).items_center().rounded(6)
+          .text_color(ink)
+          // High contrast outlines it too, dashed (VS Code's pointer navigation); 1px of the inset.
+          .border_1().border_dashed().border_color(on ? g.menuSelectionBorder : "#00000000")
+          .when(on, el => el.bg(g.menuSelection))
+          .on_hover((hovered, cx) => { if (hovered) onHover(i, cx); })
+          .on_click((_e, cx) => onPick(i, cx))
+          .when(Boolean(it.check), el => el.child(h_flex().absolute().left(-1).top(-1).w(EM2).h(ROW)
+            .items_center().justify_center().child(icon("check", 14).text_color(ink))))
+          .child(div().flex_1().min_w(0).px(EM2 - 1).truncate().child(it.label))
+          // The keybinding at 70%, full strength on the selected item.
+          .when(Boolean(key), el => el.child(div().flex_none().px(EM2 - 1).when(!on, k => k.opacity(0.7)).child(key)))
+          .when(Boolean(it.sub), el => el.child(div().flex_none().pr(CHEVRON_PAD - 1).opacity(0.7)
+            .child(icon("chevron-right", CHEVRON).text_color(ink))));
+      }));
+  }
+
   render() {
     const t = theme();
     const g = gh(t); // menu.background / .foreground / .selectionBackground
+    const p = props() ?? {};
     const items = MENUS[this.name] ?? [];
-    const pickable = items.map((it, i) => it === SEP ? -1 : i).filter(i => i >= 0);
-    const move = step => {
-      const pos = pickable.indexOf(this.at);
-      this.at = pickable[(pos + step + pickable.length) % pickable.length] ?? -1;
+    const sub = this.sub !== null && p.subs?.[this.sub] ? subItems(items[this.sub].sub) : null;
+    const step = (list, at, by) => {
+      const pickable = list.map((it, i) => it === SEP ? -1 : i).filter(i => i >= 0);
+      if (at < 0) return pickable[0] ?? -1;
+      return pickable[(pickable.indexOf(at) + by + pickable.length) % pickable.length] ?? -1;
     };
-    return v_flex().id("vsc-menu").track_focus(this.focus).size_full().py(PAD).px(4).bg(g.menu).text_size(13)
+    // Sized outright: the boxes are placed absolutely, so they give the popup no size of its own.
+    const root = div().id("vsc-menu").track_focus(this.focus).relative().text_size(13);
+    return (p.size ? root.w(p.size.w).h(p.size.h) : root.size_full())
+      // A press in the room left around the boxes (for their shadows) is a press beside the menu.
+      .on_mouse_down("left", () => closeOverlay(p.overlay))
       .on_key_down((e, cx) => {
-        if (e.key === "escape") closeOverlay(props().overlay);
-        else if (e.key === "down") move(this.at < 0 ? 0 : 1);
-        else if (e.key === "up") move(this.at < 0 ? 0 : -1);
+        const inSub = sub && this.subAt >= 0;
+        if (e.key === "escape" && inSub) { this.subAt = -1; this.sub = null; }
+        else if (e.key === "escape") closeOverlay(p.overlay);
+        else if (e.key === "down" && inSub) this.subAt = step(sub, this.subAt, 1);
+        else if (e.key === "up" && inSub) this.subAt = step(sub, this.subAt, -1);
+        else if (e.key === "left" && inSub) { this.subAt = -1; this.sub = null; }
+        else if (e.key === "enter" && inSub) this.activate(sub[this.subAt]);
+        else if (e.key === "down" || e.key === "up") {
+          this.at = step(items, this.at, e.key === "down" ? 1 : -1);
+          this.sub = null; this.subAt = -1;
+        }
+        else if ((e.key === "right" || e.key === "enter") && items[this.at]?.sub) this.openSub(this.at, items, cx, { keys: true });
         else if (e.key === "enter" && this.at >= 0) this.activate(items[this.at]);
         else return;
         cx.stop_propagation();
         cx.notify();
       })
-      .children(items.map((it, i) => {
-        if (it === SEP) return div().h(GAP).flex_none().flex().items_center().px(6)
-          .child(div().h(1).w_full().bg(t.border));
-        const key = it.key ? shortcutFor(it.key) : "";
-        return h_flex().id(`vsc-menu-${i}`).h(ROW).flex_none().px(10).gap(16).items_center().rounded(4)
-          .text_color(g.menuForeground)
-          // menu.selectionBackground follows list.activeSelectionBackground in the GitHub theme.
-          .when(i === this.at, el => el.bg(g.menuSelection))
-          .hover(s => s.bg(g.menuSelection))
-          .on_hover((on, cx) => { if (on) { this.at = i; cx.notify(); } })
-          .on_click(() => this.activate(it))
-          .child(div().flex_1().min_w(0).truncate().child(it.label))
-          .when(Boolean(key), el => el.child(div().flex_none().text_size(12).text_color(t.muted).child(key)));
-      }));
+      .child(this.list(g, items, p.box ?? null, this.at, {
+        id: "vsc-menu-main",
+        onHover: (i, cx) => {
+          this.at = i;
+          if (items[i].sub) this.openSub(i, items, cx);
+          else { this.sub = null; this.subAt = -1; cx.notify(); }
+        },
+        onPick: (i, cx) => items[i].sub ? this.openSub(i, items, cx) : this.activate(items[i]),
+      }))
+      .when(Boolean(sub), el => el.child(this.list(g, sub, p.subs[this.sub], this.subAt, {
+        id: "vsc-menu-sub",
+        onHover: (i, cx) => { this.subAt = i; cx.notify(); },
+        onPick: i => this.activate(sub[i]),
+      })));
   }
 }
 

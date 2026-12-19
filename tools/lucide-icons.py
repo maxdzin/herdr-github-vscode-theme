@@ -28,7 +28,7 @@ ICONS = [
     "panel-left", "panel-left-dashed", "panel-bottom", "panel-right", "minus", "square", "copy", "x",
     # tabs, breadcrumbs, menus
     "plus", "columns-2", "rows-2", "ellipsis", "chevron-right", "git-branch", "maximize-2", "minimize-2",
-    "loader-circle",
+    "loader-circle", "check",
     # status bar
     "chevrons-right-left", "server", "circle-exclamation-point", "circle-check", "gallery-horizontal-end",
     "terminal", "bell",

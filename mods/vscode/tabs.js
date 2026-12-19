@@ -106,6 +106,6 @@ export class Tabs {
         .child(this.action(g, "vsc-tab-new", "plus", "New Tab", () => run("tab.new")))
         .child(div().flex_1())
         .child(this.action(g, "vsc-tab-split", "columns-2", "Split Right", () => run("pane.split", { direction: "right" })))
-        .child(this.action(g, "vsc-tab-more", "ellipsis", "More Actions…", e => openMenu("editor", e, { width: 230 }))));
+        .child(this.action(g, "vsc-tab-more", "ellipsis", "More Actions…", e => openMenu("editor", e))));
   }
 }

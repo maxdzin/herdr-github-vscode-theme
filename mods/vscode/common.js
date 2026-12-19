@@ -151,7 +151,12 @@ export function gh(t) {
     titleInactive: v["titleBar.inactiveForeground"] ?? t.muted,
     menu: v["menu.background"] ?? t.popover,
     menuForeground: v["menu.foreground"] ?? t.foreground,
-    menuSelection: v["menu.selectionBackground"] ?? t.selected,
+    // The focused (hovered) menu item: VS Code's menus use the list hover colors for it.
+    menuSelection: v["list.hoverBackground"] ?? t.hover,
+    menuSelectionForeground: v["list.hoverForeground"] ?? t.foreground,
+    menuSelectionBorder: v["menu.selectionBorder"] ?? "#00000000", // high contrast only
+    menuSeparator: v["menu.separatorBackground"] ?? t.border,
+    menuBorder: v["menu.border"] ?? "#00000000",
     hover: v["editorHoverWidget.background"] ?? t.popover,
     hoverForeground: v["editorHoverWidget.foreground"] ?? t.foreground,
     hoverBorder: v["editorHoverWidget.border"] ?? t.border,
