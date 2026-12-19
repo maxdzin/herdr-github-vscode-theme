@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent.parent
 # Every icon the mod draws, by Lucide name. Add a name here, then use icon("<name>") in the mod.
 ICONS = [
     # activity bar
-    "layout-list", "folder-tree", "git-graph", "square-dashed-plus", "monitor", "settings",
+    "layout-list", "folder-tree", "git-graph", "square-dashed-plus", "settings",
     # title bar
     "arrow-left", "arrow-right", "search", "bot", "chevron-down",
     "panel-left", "panel-left-dashed", "panel-bottom", "panel-right", "minus", "square", "copy", "x",

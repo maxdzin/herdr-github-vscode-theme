@@ -35,7 +35,7 @@ Switch back with `Ctrl+Shift+L` (or View › Switch Layout). To uninstall, delet
 | File | Part |
 | --- | --- |
 | `titlebar.js` | Menu bar, back/forward, command center, layout toggles, window buttons |
-| `activity.js` | Activity bar (Explorer, New agent, Files, Source Control, Machines, Manage) and the side bar title |
+| `activity.js` | Activity bar (Explorer, Files, Source Control; New agent and Manage at the bottom) and the side bar title |
 | `tabs.js` | Editor tabs (VS Code modern style: the active tab is a rounded pill) |
 | `crumbs.js` | Pane header as breadcrumbs (program › folder › branch; a diff tab shows the file's path) |
 | `scm.js` | Source Control: commit message, Staged Changes / Changes / Merge Changes with stage, unstage and discard, and the diff tab |
@@ -72,7 +72,7 @@ Source Control works as VS Code's, on the repository of the focused pane's folde
 
 As in VS Code, the activity bar and the side bar are one card, with a line between them. Hiding the side bar (`Ctrl+Shift+B`, the menus, the activity bar) leaves the activity bar as a card of its own.
 
-Popups behave like desktop menus: clicking a menu's trigger again closes it, and clicking another trigger swaps the open popup for its own. This covers the menu bar, the activity bar's Machines, Manage and New agent, the side bar and editor `...` buttons, the command center's agent button and the status bar's machine item.
+Popups behave like desktop menus: clicking a menu's trigger again closes it, and clicking another trigger swaps the open popup for its own. This covers the menu bar, the activity bar's Manage and New agent, the side bar and editor `...` buttons, the command center's agent button and the status bar's machine item.
 
 The mod's own menus are drawn the way VS Code draws its menus (its menu CSS): 24px items with a 4px inset and a rounded highlight in `list.hoverBackground` / `list.hoverForeground` (what VS Code 1.151's menus use for the focused item, not `menu.selection*`; dashed `menu.selectionBorder` in high contrast), labels and keybindings 26px in, keybindings at 70%, check marks in the left gutter, full-width separators in `menu.separatorBackground` (the foreground at 20%), no border except in high contrast, 8px corners and a shadow, each menu as wide as its items. A submenu opens 1px to the right, its first item level with the item that opened it.
 

@@ -3,7 +3,7 @@ import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, theme, updates } from "herdr";
 import { VIEWS, gh, hideTip, icon, sidebarState, tip, tipHover, toggleView, toolbarHover } from "./common.js";
-import { openMachines, openMenu, openNewAgent } from "./menu.js";
+import { openMenu, openNewAgent } from "./menu.js";
 import { requestScm } from "./scm.js";
 
 const stop = (_e, cx) => cx.stop_propagation();
@@ -49,14 +49,12 @@ export class ActivityBar {
     const views = VIEWS.map(v => this.item(t, v.id, v.icon, v.tip, {
       on: visible && view === v.id, action: () => toggleView(v.id), count: v.id === "explorer" ? needs : 0,
     }));
-    // New agent comes right after Explorer, where the agents are.
-    views.splice(1, 0, this.item(t, "new", "square-dashed-plus", "New agent…",
-      { onDown: e => openNewAgent("new-agent:activity", e, { beside: "down" }) }));
     return v_flex().id("vsc-activity").size_full().items_center().justify_between().py(5)
       .child(v_flex().items_center().gap(12).children(views))
+      // New agent sits at the bottom, over Manage; both menus open upward from there.
       .child(v_flex().items_center().gap(12)
-        .child(this.item(t, "machines", "monitor", "Machines",
-          { onDown: e => openMachines("machines:activity", e, { beside: "up" }) }))
+        .child(this.item(t, "new", "square-dashed-plus", "New agent…",
+          { onDown: e => openNewAgent("new-agent:activity", e, { beside: "up" }) }))
         .child(this.item(t, "manage", "settings", "Manage", { onDown: e => openMenu("manage", e, { beside: "up" }),
           extra: el => el.when(update, el => el.child(div().absolute().top(4).right(4).size(7).rounded_full().bg(t.accent))) })));
   }
