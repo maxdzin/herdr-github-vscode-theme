@@ -1,0 +1,65 @@
+// VS Code's activity bar (the icon strip on the left) and the side bar's title row.
+import { div } from "gpui-kit";
+import { h_flex, v_flex } from "gpui-base";
+import { agents, theme, updates } from "herdr";
+import { VIEWS, gh, hideTip, icon, sidebarState, tip, toggleView } from "./common.js";
+import { openMachines, openMenu, openNewAgent } from "./menu.js";
+
+const stop = (_e, cx) => cx.stop_propagation();
+
+// activityBarBadge.background / .foreground
+function badge(t, text) {
+  return h_flex().absolute().bottom(-2).right(-3).min_w(16).h(16).px(4).rounded(8).items_center().justify_center()
+    .bg(t.accent).text_size(9.5).font_semibold().text_color(t.accent_foreground).child(text);
+}
+
+export class ActivityBar {
+  // As VS Code's modern UI draws it: the current item is a rounded square in
+  // list.inactiveSelectionBackground with its icon in activityBar.foreground; the others use
+  // activityBar.inactiveForeground and light up on hover, on list.hoverBackground (the theme's
+  // hover), which is a shade apart from the current item's. The tooltip sits to the right.
+  item(t, id, glyph, label, { on = false, action, onDown, count = 0, extra = el => el }) {
+    return tip(extra(div().id(`vsc-act-${id}`).relative().size(32).flex_none().flex().items_center().justify_center().rounded(5)
+      .when(on, el => el.bg(gh(t).inactiveSelection))
+      .text_color(on ? t.foreground : t.dim).hover(s => on ? s.text_color(t.foreground) : s.bg(t.hover).text_color(t.foreground))
+      .accessibility_label(label)
+      .when(Boolean(onDown), el => el.on_mouse_down("left", (e, cx) => { cx.stop_propagation(); hideTip(cx); onDown(e); }))
+      .when(Boolean(action), el => el.on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); hideTip(cx); }).on_click(action))
+      .child(icon(glyph, 22))
+      .when(count > 0, el => el.child(badge(t, count > 99 ? "99+" : String(count))))), `act-${id}`, label, "right");
+  }
+
+  render() {
+    const t = theme();
+    const { visible, view } = sidebarState();
+    const needs = agents().filter(a => a.status === "blocked" || a.status === "done").length;
+    const { app, mode } = updates();
+    const update = Boolean(app.ready || (app.available && !(mode === "auto" && app.downloading)));
+    const views = VIEWS.map(v => this.item(t, v.id, v.icon, v.tip, {
+      on: visible && view === v.id, action: () => toggleView(v.id), count: v.id === "explorer" ? needs : 0,
+    }));
+    views.push(this.item(t, "new", "square-dashed-plus", "New agent…",
+      { onDown: e => openNewAgent("new-agent:activity", e) }));
+    return v_flex().id("vsc-activity").size_full().items_center().justify_between().py(5)
+      .child(v_flex().items_center().gap(12).children(views))
+      .child(v_flex().items_center().gap(12)
+        .child(this.item(t, "machines", "monitor", "Machines",
+          { onDown: e => openMachines("machines:activity", e) }))
+        .child(this.item(t, "manage", "settings", "Manage", { onDown: e => openMenu("manage", e, { above: true }),
+          extra: el => el.when(update, el => el.child(div().absolute().top(4).right(4).size(7).rounded_full().bg(t.accent))) })));
+  }
+}
+
+export class SideHead {
+  render() {
+    const t = theme();
+    const { view } = sidebarState();
+    const title = VIEWS.find(v => v.id === view)?.title ?? "Explorer";
+    return h_flex().id("vsc-sidehead").size_full().pl(12).pr(6).items_center().justify_between()
+      .child(div().text_size(13).font_semibold().text_color(t.foreground).child(title))
+      .child(tip(div().id("vsc-side-more").size(24).flex().items_center().justify_center().rounded(5)
+        .text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).accessibility_label("More Actions…")
+        .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); hideTip(cx); openMenu("side", e, { width: 230 }); })
+        .child(icon("ellipsis", 16)), "side-more", "More Actions…"));
+  }
+}

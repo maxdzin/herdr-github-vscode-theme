@@ -1,0 +1,106 @@
+// The editor group's tab strip as VS Code's modern UI draws it: tabs on
+// editorGroupHeader.tabsBackground with no borders; the active one is a rounded pill in
+// list.inactiveSelectionBackground with tab.activeForeground text, the others plain
+// tab.inactiveForeground text that gets list.hoverBackground on hover.
+import { div, image, svg } from "gpui-kit";
+import { h_flex, ScrollHandle } from "gpui-base";
+import { openOverlay, panes, run, spaces, theme } from "herdr";
+import { gh, hideTip, icon, tip, tipHover } from "./common.js";
+import { openMenu } from "./menu.js";
+
+const clean = s => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").replace(/^\[ [!.] \] /, "").trim();
+
+// As the shipped tab bar: a tab nobody named follows its agent's live title.
+function label(tab, lead) {
+  const prog = lead?.program?.name;
+  const base = tab.named ? tab.name : prog ?? (lead?.mod ? lead.title : null) ?? "Terminal";
+  if (!lead?.program?.agent) return base;
+  const live = clean(lead.title);
+  const path = /^[~/]|^[A-Za-z]:\\/.test((lead.title ?? "").replace(/^[^\p{L}\p{N}~/]+/u, ""));
+  const telling = live && live !== lead.terminal && live !== prog && !path && !live.includes("@") && live.toLowerCase() !== lead.program.key;
+  return (tab.name === prog || !tab.named) && telling ? live : base;
+}
+
+
+export class Tabs {
+  constructor() {
+    this.pressed = null;
+    this.hovered = null;
+    this.scroll = ScrollHandle.new();
+  }
+
+  action(t, id, glyph, label, onDown) {
+    return tip(div().id(id).size(24).flex_none().flex().items_center().justify_center().rounded(5)
+      .text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).accessibility_label(label)
+      .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); hideTip(cx); onDown(e); })
+      .child(icon(glyph, 16)), id, label);
+  }
+
+  render() {
+    const t = theme();
+    const g = gh(t);
+    const space = spaces().find(s => s.active);
+    const shown = space?.tabs ?? [];
+    const all = panes();
+    const active = shown.findIndex(x => x.active);
+    if (active !== this.active) { this.active = active; if (active >= 0) this.scroll.scroll_to_item(active); }
+
+    const item = (c, i) => {
+      const lead = all.find(p => p.tab === c.id && p.program?.agent) ?? all.find(p => p.tab === c.id);
+      const program = lead?.program;
+      const name = label(c, lead);
+      const on = c.active;
+      const ink = on ? t.foreground : t.muted;
+      const showClose = on || this.hovered === c.id;
+      return tip(h_flex().id(`vsc-tab-${c.id}`).h(24).flex_none().pl(6).pr(4).gap(6).items_center().rounded(5)
+        .text_size(13).text_color(ink)
+        .when(on, el => el.bg(g.inactiveSelection))
+        .when(!on, el => el.hover(s => s.bg(t.hover)))
+        .accessibility_label(name)
+        .on_hover((h, cx) => { this.hovered = h ? c.id : this.hovered === c.id ? null : this.hovered; tipHover(`tab-${c.id}`, h, cx); cx.notify(); })
+        .on_mouse_down("left", (e, cx) => {
+          cx.stop_propagation();
+          hideTip(cx);
+          this.pressed = c.id;
+          if (e.click_count === 2) run("tab.rename", { id: c.id });
+        })
+        .on_mouse_up("left", () => {
+          const from = this.pressed; this.pressed = null;
+          if (from && from !== c.id && shown.some(x => x.id === from)) run("tab.move", { id: from, index: i + 1 });
+          else run("tab.select", { id: c.id });
+        })
+        .on_mouse_down("middle", (_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); })
+        .on_mouse_down("right", (_e, cx) => {
+          cx.stop_propagation();
+          openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } });
+        })
+        .when(Boolean(program?.icon), el => el.child(div().flex_none().opacity(on ? 1 : 0.75)
+          .child(program.tint ? svg(program.icon).size(14).text_color(ink) : image(program.icon).size(14))))
+        .child(div().min_w(0).max_w(200).truncate().child(name))
+        .when(Boolean(c.zoomed), el => el.child(icon("minimize-2", 12).text_color(t.accent)))
+        .child(div().ml(4).w(18).h(18).flex_none().flex().items_center().justify_center()
+          .when(c.status === "working" && !showClose, el => el.child(icon("loader-circle", 12).text_color(t.working).spin(900)))
+          .when((c.status === "blocked" || c.status === "done") && !showClose,
+            el => el.child(div().size(7).rounded_full().bg(t[c.status])))
+          .when(showClose, el => el.child(tip(div().id(`vsc-tab-x-${c.id}`).size(18).flex().items_center().justify_center().rounded(4)
+            .text_color(ink).hover(s => s.bg(t.hover)).accessibility_label("Close tab")
+            .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); hideTip(cx); })
+            .on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); })
+            .child(icon("x", 15)), `tab-x-${c.id}`, "Close")))), `tab-${c.id}`, name, "bottom", { hover: false });
+    };
+
+    return h_flex().id("vsc-tabs").size_full().min_w(0).items_center().pl(5).bg(t.chrome).rounded_t(5)
+      .on_window_mouse_move(e => { if (e.pressed_button !== "left") this.pressed = null; })
+      .on_scroll_wheel(e => {
+        const dy = e.delta_lines?.y ?? (Math.abs(e.delta?.y ?? 0) > 20 ? e.delta.y : 0);
+        if (dy) run(dy > 0 ? "tab.prev" : "tab.next");
+      })
+      .child(h_flex().id("vsc-tab-scroll").flex_initial().min_w(0).h_full().items_center().gap(4).overflow_x_scroll().track_scroll(this.scroll)
+        .children(shown.map(item)))
+      .child(h_flex().flex_1().min_w(0).h_full().items_center().pl(4).pr(6).gap(2)
+        .child(this.action(t, "vsc-tab-new", "plus", "New Tab", () => run("tab.new")))
+        .child(div().flex_1())
+        .child(this.action(t, "vsc-tab-split", "columns-2", "Split Right", () => run("pane.split", { direction: "right" })))
+        .child(this.action(t, "vsc-tab-more", "ellipsis", "More Actions…", e => openMenu("editor", e, { width: 230 }))));
+  }
+}

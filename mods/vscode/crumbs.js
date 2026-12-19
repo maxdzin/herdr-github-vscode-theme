@@ -1,0 +1,72 @@
+// Each pane's header as VS Code's breadcrumbs bar: program › folder › … › branch.
+// breadcrumb.foreground for the trail, breadcrumb.focusForeground for the focused pane's name.
+import { div, image, svg } from "gpui-kit";
+import { h_flex } from "gpui-base";
+import { panes, props, run, theme } from "herdr";
+import { hideTip, icon, inkOn, mix, tildify, tip } from "./common.js";
+
+// Over a program's own background, ink that reads on it.
+function onProgram(t, background) {
+  const ink = inkOn(background);
+  return { ...t, foreground: ink, muted: mix(background, ink, 0.78), dim: mix(background, ink, 0.6), hover: mix(background, ink, 0.12),
+    accent: ink, working: ink, blocked: ink, done: ink };
+}
+
+export class Crumbs {
+  constructor() { this.hovered = false; }
+
+  button(t, id, glyph, label, command, args) {
+    return tip(div().id(id).size(20).flex_none().flex().items_center().justify_center().rounded(4)
+      .text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).accessibility_label(label)
+      .on_click((_e, cx) => { cx.stop_propagation(); hideTip(cx); run(command, args); })
+      .child(icon(glyph, 14)), id, label);
+  }
+
+  render() {
+    const pane = props()?.pane;
+    const all = panes();
+    const p = all.find(x => x.pane === pane);
+    if (!p) return div();
+    const base = theme();
+    const background = p.program_background;
+    const t = background ? onProgram(base, background) : base;
+    const title = p.title && p.title !== p.terminal && !/^t\d+$/.test(p.title) ? p.title : null;
+    const name = p.name || ((p.program?.agent || p.program?.shell) && p.program.name) || title || p.program?.name || "terminal";
+    const folder = tildify(p.cwd);
+    // Long paths keep their last three folders, as breadcrumbs scrolled to the end would.
+    let parts = folder ? folder.split("/").filter((s, i) => s || i === 0).map(s => s || "/") : [];
+    if (parts.length > 4) parts = ["…", ...parts.slice(-3)];
+    const sep = () => icon("chevron-right", 12).text_color(t.dim);
+    const pic = p.program?.icon
+      ? (p.program.tint ? svg(p.program.icon).size(14).flex_none().text_color(p.focused ? t.foreground : t.muted) : image(p.program.icon).size(14).flex_none())
+      : null;
+    const st = p.status;
+    const siblings = all.filter(o => o.tab === p.tab).length;
+
+    return h_flex().id(`vsc-crumbs-${pane}`).size_full().pl(14).pr(6).gap(4).items_center()
+      .when(!background, el => el.bg(t.background))
+      .text_size(12.5).text_color(t.muted)
+      .on_hover((h, cx) => { this.hovered = h; cx.notify(); })
+      .on_click(() => run("pane.focus", { pane }))
+      .when(Boolean(pic), el => el.child(div().flex_none().mr(2).opacity(p.focused || background ? 1 : 0.7).child(pic)))
+      .child(div().flex_none().max_w(240).truncate().text_color(p.focused ? t.foreground : t.muted).child(name))
+      .children(parts.flatMap((part, i) => [sep(), div().flex_none().max_w(200).truncate()
+        .when(i === parts.length - 1 && p.focused, el => el.text_color(t.foreground)).child(part)]))
+      .when(Boolean(p.branch), el => el.child(sep()).child(h_flex().flex_none().gap(4).items_center()
+        .child(icon("git-branch", 12)).child(div().max_w(180).truncate().child(p.branch))))
+      .child(div().flex_1())
+      .when(p.zoomed, el => el.child(tip(div().id(`vsc-zoomed-${pane}`).flex_none().h(16).px(6).flex().items_center().rounded(8)
+        .bg(t.accent).text_size(10.5).font_semibold().text_color(t.accent_foreground).accessibility_label("Show all panes")
+        .on_click((_e, cx) => { cx.stop_propagation(); hideTip(cx); run("pane.zoom", { pane }); })
+        .child(`Zoomed · ${siblings}`), `zoomed-${pane}`, "Show all panes")))
+      .when(st === "working", el => el.child(icon("loader-circle", 12).text_color(t.working).spin(900)))
+      .when(st === "blocked", el => el.child(div().flex_none().h(16).px(6).flex().items_center().rounded(8)
+        .bg(t.blocked).text_size(10.5).font_semibold().text_color(inkOn(t.blocked)).child("Needs you")))
+      .when(st === "done", el => el.child(div().size(7).flex_none().rounded_full().bg(t.done)))
+      .when(this.hovered, el => el
+        .child(this.button(t, `vsc-c-r-${pane}`, "columns-2", "Split Right", "pane.split", { direction: "right", pane }))
+        .child(this.button(t, `vsc-c-d-${pane}`, "rows-2", "Split Down", "pane.split", { direction: "down", pane }))
+        .child(this.button(t, `vsc-c-z-${pane}`, p.zoomed ? "minimize-2" : "maximize-2", p.zoomed ? "Restore" : "Maximize", "pane.zoom", { pane }))
+        .child(this.button(t, `vsc-c-x-${pane}`, "x", "Close Pane", "pane.close", { pane })));
+  }
+}

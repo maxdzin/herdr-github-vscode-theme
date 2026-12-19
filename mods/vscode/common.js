@@ -1,0 +1,223 @@
+// Shared bits of the VS Code shell: icons, layout lookups, the sidebar views and key labels.
+import { div, svg } from "gpui-kit";
+import { Popup, h_flex, v_flex } from "gpui-base";
+import { closeOverlay, keys, layout, openOverlay, run, theme, themes, window, home } from "herdr";
+import { VSCODE_COLORS } from "./vscode-colors.js";
+
+export const icon = (name, size = 16) => svg(`mods/vscode/icons/${name}.svg`).size(size).flex_none();
+
+export function findNode(node, id) {
+  if (node?.id === id) return node;
+  for (const child of node?.children ?? []) {
+    const found = findNode(child, id);
+    if (found) return found;
+  }
+  return null;
+}
+
+// The views the activity bar switches between, as children of the "side-body" stack.
+export const VIEWS = [
+  { id: "explorer", title: "Explorer", icon: "layout-list", tip: "Explorer (spaces and agents)" },
+  { id: "files", title: "Files", icon: "folder-tree", tip: "Files" },
+  { id: "changes", title: "Source Control", icon: "git-graph", tip: "Source Control" },
+];
+
+export function sidebarState() {
+  const root = layout();
+  const sidebar = findNode(root, "sidebar");
+  const body = findNode(root, "side-body");
+  return { visible: Boolean(sidebar && !sidebar.hidden), view: body?.active ?? "explorer" };
+}
+
+// VS Code: clicking the shown view's icon closes the sidebar; any other opens it on that view.
+export function toggleView(id) {
+  const { visible, view } = sidebarState();
+  if (visible && view === id) { run("layout.hide", { id: "sidebar" }); return; }
+  if (view !== id) run("layout.select", { stack: "side-body", child: id });
+  if (!visible) run("layout.show", { id: "sidebar" });
+}
+
+export const toggleSidebar = () => run("layout.toggle", { id: "sidebar" });
+
+export const isMac = () => window()?.platform === "macos";
+
+export function tildify(path) {
+  if (!path) return "";
+  const h = home();
+  return path === h ? "~" : path.startsWith(h + "/") ? "~" + path.slice(h.length) : path;
+}
+
+// "ctrl-shift-p" -> "Ctrl+Shift+P", as VS Code writes shortcuts.
+export function formatShortcut(binding, mac = isMac()) {
+  if (!binding) return "";
+  const names = mac
+    ? { ctrl: "⌃", control: "⌃", alt: "⌥", shift: "⇧", cmd: "⌘", super: "⌘", platform: "⌘", secondary: "⌘" }
+    : { ctrl: "Ctrl", control: "Ctrl", alt: "Alt", shift: "Shift", cmd: "Super", super: "Super", platform: "Super", secondary: "Ctrl" };
+  const special = { escape: "Esc", pageup: "PgUp", pagedown: "PgDn", enter: "Enter", tab: "Tab", space: "Space",
+    left: "←", right: "→", up: "↑", down: "↓", backspace: "Backspace", delete: "Del" };
+  return binding.split(/\s+/).filter(Boolean).map(stroke => {
+    const parts = stroke.endsWith("--") ? [...stroke.slice(0, -2).split("-"), "-"] : stroke.split("-");
+    const key = parts.pop();
+    const mods = parts.map(p => names[p.toLowerCase()] ?? p);
+    const label = special[key.toLowerCase()] ?? (key.length === 1 ? key.toUpperCase() : key[0].toUpperCase() + key.slice(1));
+    return [...mods, label].join(mac ? "" : "+");
+  }).join(" ");
+}
+
+// The first binding for an action ("tab.new", "pane.split:right"), in any section.
+export function shortcutFor(action) {
+  const all = keys();
+  const hit = all.find(k => k.section === "global" && k.action === action) ?? all.find(k => k.action === action);
+  return formatShortcut(hit?.keys);
+}
+
+// Black or white, whichever reads better on a background.
+export function inkOn(hex) {
+  const lin = v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  const [r, g, b] = [1, 3, 5].map(i => lin(parseInt(hex.slice(i, i + 2), 16)));
+  const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return (light + 0.05) / 0.05 >= 1.05 / (light + 0.05) ? "#000000" : "#ffffff";
+}
+
+export function mix(background, foreground, weight) {
+  return "#" + [1, 3, 5].map(i => {
+    const base = parseInt(background.slice(i, i + 2), 16);
+    const ink = parseInt(foreground.slice(i, i + 2), 16);
+    return Math.round(base + (ink - base) * weight).toString(16).padStart(2, "0");
+  }).join("");
+}
+
+// VS Code colors herdr's theme has no name for, from the active theme: VSCODE_COLORS is generated
+// from the GitHub VS Code theme source alongside the herdr themes (tools/github-themes.py). The
+// active theme is the one whose colors theme() returns, so this follows a light/dark switch.
+// Under a theme without VS Code colors, each falls back to the nearest herdr color.
+let active = { key: null, name: null };
+function activeTheme(t) {
+  const key = `${t.background}${t.chrome}${t.foreground}${t.accent}${t.hover}${t.border}`;
+  if (active.key !== key) {
+    const same = x => ["background", "chrome", "foreground", "accent", "hover", "border", "selected", "muted"].every(k => x.colors[k] === t[k]);
+    active = { key, name: themes().find(x => VSCODE_COLORS[x.name] && same(x))?.name ?? null };
+  }
+  return active.name;
+}
+
+export function gh(t) {
+  const v = VSCODE_COLORS[activeTheme(t)] ?? {};
+  return {
+    // The current activity item and tab pill (VS Code's modern UI)
+    inactiveSelection: v["list.inactiveSelectionBackground"] ?? t.selected,
+    status: v["statusBar.foreground"] ?? t.muted,
+    menu: v["menu.background"] ?? t.popover,
+    menuForeground: v["menu.foreground"] ?? t.foreground,
+    menuSelection: v["menu.selectionBackground"] ?? t.selected,
+    hover: v["editorHoverWidget.background"] ?? t.popover,
+    hoverForeground: v["editorHoverWidget.foreground"] ?? t.foreground,
+    hoverBorder: v["editorHoverWidget.border"] ?? t.border,
+  };
+}
+
+// Popups opened from a trigger (menu bar, activity bar, "..." buttons, status bar) toggle like a
+// desktop menu: the same trigger again closes its popup, another trigger swaps it for its own.
+// Module state is shared by every copy of this mod (title bar, activity bar, the popups).
+// A click outside a popup closes it in the same press that reaches the trigger, so a popup
+// that closed a moment ago still counts as open for that trigger.
+const popup = { key: null, id: null, closedAt: 0 };
+const SAME_PRESS_MS = 300;
+
+export function togglePopup(key, open) {
+  const recent = popup.closedAt && Date.now() - popup.closedAt < SAME_PRESS_MS;
+  if (popup.key === key && (popup.id || recent)) {
+    if (popup.id) closeOverlay(popup.id);
+    Object.assign(popup, { key: null, id: null, closedAt: 0 });
+    return null;
+  }
+  if (popup.id) closeOverlay(popup.id);
+  const id = open();
+  Object.assign(popup, { key, id, closedAt: 0 });
+  return id;
+}
+
+// Called when one of these popups goes away (an item picked, Esc, a click elsewhere).
+export function popupClosed(id) {
+  if (id && popup.id === id) Object.assign(popup, { id: null, closedAt: Date.now() });
+}
+
+// Another mod's popup (herdr's machines or new-agent menu) as a toggling popup: it opens in a
+// popup layout with a zero-height watcher block of this mod, which reports when it closes.
+export function openForeign(key, { mod, props: p = {}, width, height, at }) {
+  return togglePopup(key, () => openOverlay({
+    kind: "popup", width, height, at,
+    layout: { id: "vsc-popup", type: "column", children: [
+      { id: "vsc-popup-watch", type: "block", size: { px: 0 }, content: { mod: "vscode", props: { part: "watch" } } },
+      { id: "vsc-popup-body", type: "block", content: { mod, props: p } },
+    ] },
+  }));
+}
+
+// VS Code's hover tooltips, anchored to the item rather than the pointer: a box in
+// editorHoverWidget.background / .foreground with a 1px editorHoverWidget.border, 3px corners, a shadow and a
+// 45° arrow pointing at the item. The box is 25px tall with 9px either side of 13px text, and
+// sits 5px beside or 4px above/below the item, so the arrow's tip reaches the item's edge.
+// herdr's own .tooltip() follows the pointer and can't be styled, hence this.
+// One tooltip shows at a time, after the pointer rests TIP_DELAY ms; leaving or pressing hides it.
+const tipState = { id: null, shown: null, gen: 0 };
+const TIP_DELAY = 500;
+const ANCHOR = { right: "left_center", top: "bottom_center", bottom: "top_center" };
+
+export function tipHover(id, hovered, cx) {
+  const gen = ++tipState.gen;
+  if (hovered) {
+    tipState.id = id;
+    cx.spawn(async acx => {
+      await acx.sleep(TIP_DELAY);
+      if (tipState.gen === gen && tipState.id === id) { tipState.shown = id; acx.notify(); }
+    });
+  } else if (tipState.id === id) {
+    const was = tipState.shown === id;
+    Object.assign(tipState, { id: null, shown: null });
+    if (was) cx.notify();
+  }
+}
+
+export function hideTip(cx) {
+  tipState.gen++;
+  if (tipState.shown) { tipState.shown = null; cx?.notify(); }
+}
+
+// The arrow is a 9px-wide, 4.5px-deep triangle (VS Code's rotated square, half hidden). The box's
+// border is a 1px backdrop rather than a CSS border, because GPUI paints borders over children
+// and the arrow has to open it where they meet.
+function arrow(t, g, side) {
+  const file = side === "right" ? "tip-left" : side === "top" ? "tip-down" : "tip-up";
+  const [w, h] = side === "right" ? [4.5, 9] : [9, 4.5];
+  const art = () => svg(`mods/vscode/assets/${file}.svg`).w(w).h(h).flex_none();
+  // The border-colored triangle, and over it the same triangle in the box color moved 1.4px
+  // (a 1px border measured across a 45° edge) towards the box, which also opens the border.
+  const nudge = el => side === "right" ? el.left(1.4) : side === "top" ? el.top(-1.4) : el.top(1.4);
+  const tri = div().relative().w(w).h(h).flex_none()
+    .child(art().text_color(g.hoverBorder))
+    .child(nudge(art().absolute().top(0).left(0)).text_color(g.hover));
+  const out = 1 - 4.5; // overlap the 1px border
+  return side === "right"
+    ? v_flex().absolute().top(0).bottom(0).left(out).w(4.5).justify_center().child(tri)
+    : h_flex().absolute().left(0).right(0).h(4.5).justify_center()
+      .when(side === "top", el => el.bottom(out)).when(side === "bottom", el => el.top(out)).child(tri);
+}
+
+function tipCard(text, side) {
+  const t = theme();
+  const g = gh(t);
+  const box = div().relative().p(1).rounded(3).bg(g.hoverBorder).shadow_md()
+    .child(h_flex().h(23).px(9).items_center().rounded(2).bg(g.hover)
+      .text_size(13).text_color(g.hoverForeground).whitespace_nowrap().child(text))
+    .child(arrow(t, g, side));
+  return side === "right" ? h_flex().pl(5).child(box) : side === "top" ? v_flex().pb(4).child(box) : v_flex().pt(4).child(box);
+}
+
+// Wraps a trigger element (one with an id) so it shows `text` on the given side: right, top or
+// bottom. Pass hover: false when the element already has an on_hover, and call tipHover from it.
+export function tip(el, id, text, side = "bottom", { hover = true } = {}) {
+  const trigger = hover ? el.on_hover((h, cx) => tipHover(id, h, cx)) : el;
+  return Popup.new(`vsc-tip-${id}`, trigger).anchor(ANCHOR[side])
+    .when(tipState.shown === id && Boolean(text), p => p.content(tipCard(text, side)));
+}
