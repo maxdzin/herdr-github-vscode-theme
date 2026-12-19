@@ -20,8 +20,12 @@ const REQUEST = "vscode.scm.request";    // the side bar title's Commit and Refr
 const COMMITTED = "vscode.scm.committed"; // a commit from the dialog: clear the message
 const LAST = "vscode.scm.last";          // the folder last shown, for when no pane has one
 
-async function git(root, on, args, { read = false } = {}) {
-  const r = await exec("git", [...(read ? READ : []), ...args], { cwd: root, on });
+// A push or fetch gets no terminal here, so a password prompt fails at once (VS Code asks in its
+// own box; Herdr has none), and the network gets two minutes.
+async function git(root, on, args, { read = false, network = false } = {}) {
+  const r = network
+    ? await exec("env", ["GIT_TERMINAL_PROMPT=0", "git", ...args], { cwd: root, on, timeout: 120_000 })
+    : await exec("git", [...(read ? READ : []), ...args], { cwd: root, on });
   if (r.code !== 0) throw new Error((r.stderr || r.stdout || `git ${args[0]} failed`).trim());
   return r.stdout;
 }
@@ -156,14 +160,18 @@ export class SourceControl {
       try {
         const root = (await exec("git", ["rev-parse", "--show-toplevel"], { cwd, on })).stdout.trim();
         if (!root) throw new Error("The folder currently open doesn't have a git repository.");
-        const [status, branch, head] = await Promise.all([
+        const [status, branch, head, upstream, remotes] = await Promise.all([
           git(root, on, ["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"], { read: true }),
           exec("git", ["symbolic-ref", "--short", "-q", "HEAD"], { cwd: root, on }),
           exec("git", ["rev-parse", "--verify", "-q", "HEAD"], { cwd: root, on }),
+          exec("git", ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"], { cwd: root, on }),
+          exec("git", ["remote"], { cwd: root, on }),
         ]);
         if (this.context !== context) return;
         this.groups = parse(status);
         this.hasHead = head.code === 0;
+        this.upstream = upstream.code === 0 ? upstream.stdout.trim() : null;
+        this.remotes = remotes.stdout.split("\n").map(r => r.trim()).filter(Boolean);
         const name = branch.stdout.trim() || null;
         if (name !== this.branch) { this.branch = name; if (!this.input.value()) this.makeInput(""); }
         if (root !== this.root) {
@@ -249,22 +257,62 @@ export class SourceControl {
     });
   }
 
+  // VS Code's action button: Commit while there is anything to commit; else Publish Branch for a
+  // branch with no upstream; else Commit, disabled. (It also has Sync Changes for a branch ahead
+  // of or behind its upstream: not here.)
+  primary() {
+    const { staged, changes, merge } = this.groups;
+    if (!this.root || staged.length || changes.length || merge.length) return "commit";
+    if (this.branch && this.hasHead && !this.upstream) return "publish";
+    return "idle";
+  }
+
+  // Publish Branch, as VS Code's git.publish: `git push -u <remote> <branch>`, to the only remote,
+  // or to the one picked when there are several.
+  publish(cx) {
+    if (!this.root || this.busy || this.publishing) return;
+    const branch = this.branch, remotes = this.remotes ?? [];
+    const push = remote => ["push", "-u", remote, branch];
+    if (!remotes.length) { this.note = "Your repository has no remotes configured to publish to."; cx.notify(); return; }
+    if (remotes.length > 1) {
+      return confirm({ title: `Pick a remote to publish the branch "${branch}" to:`, root: this.root, on: this.on, network: true,
+        choices: remotes.map(r => ({ label: r, steps: [push(r)] })) });
+    }
+    const root = this.root, on = this.on;
+    this.publishing = true; this.note = null;
+    cx.spawn(async cx => {
+      try { await git(root, on, push(remotes[0]), { network: true }); }
+      catch (e) { this.note = String(e.message ?? e); }
+      finally { this.publishing = false; this.refresh(cx); cx.notify(); }
+    });
+    cx.notify();
+  }
+
   open(row, { file = false } = {}) {
     const f = row.file;
     openDiff({ root: this.root, on: this.on, path: f.path, group: row.group, untracked: Boolean(f.untracked), deleted: f.letter === "D", file });
   }
 
   // The requests from elsewhere: the side bar title's buttons, the dialog's commit, a dialog's change.
+  // Read in render (setShared re-renders every mod), acted on just after it: what they do notifies,
+  // which render may not.
   takeRequests(cx) {
+    const todo = [];
     const req = shared(REQUEST);
     if (req && req.at > this.request) {
       this.request = req.at;
-      if (req.what === "commit") this.commit(cx); else this.refresh(cx);
+      todo.push(cx => req.what === "commit" ? this.commit(cx) : this.refresh(cx));
     }
     const committed = shared(COMMITTED) ?? 0;
-    if (committed > this.committed) { this.committed = committed; this.input.set_value(""); }
+    if (committed > this.committed) { this.committed = committed; todo.push(() => this.input.set_value("")); }
     const dirty = shared(DIRTY) ?? 0;
-    if (dirty > this.dirty) { this.dirty = dirty; this.refresh(cx); }
+    if (dirty > this.dirty) { this.dirty = dirty; todo.push(cx => this.refresh(cx)); }
+    const here = location();
+    if (here && JSON.stringify([here.cwd, here.on]) !== this.context && !this.moving) {
+      this.moving = true;
+      todo.push(cx => { this.moving = false; this.refresh(cx); });
+    }
+    if (todo.length) cx.spawn(async cx => { await cx.sleep(0); for (const run of todo) run(cx); });
   }
 
   action(g, id, glyph, label, run) {
@@ -329,10 +377,26 @@ export class SourceControl {
     return out;
   }
 
+  // The action button under the message. Disabled, it fades to 40% as VS Code's buttons do.
+  button(g) {
+    const mode = this.primary(), publish = mode === "publish", off = mode === "idle" || this.busy;
+    const label = publish ? "Publish Branch" : "Commit";
+    const hint = publish
+      ? (this.publishing ? `Publishing Branch "${this.branch}"...` : `Publish Branch "${this.branch}"`)
+      : this.busy ? "Committing Changes..." : "Commit Changes";
+    return tip(div().id("vsc-scm-commit").h(24).flex().items_center().justify_center().gap(4).rounded(4)
+      .bg(g.button).text_color(g.buttonForeground)
+      .when(off, el => el.opacity(0.4)).when(!off, el => el.hover(s => s.bg(g.buttonHover)))
+      .accessibility_label(hint)
+      .on_click((_e, cx) => { hideTip(cx); if (publish) this.publish(cx); else if (!off) this.commit(cx); })
+      .child(publish && this.publishing
+        ? icon("refresh-cw", 16).text_color(g.buttonForeground).spin(900)
+        : icon(publish ? "cloud-upload" : "check", 16).text_color(g.buttonForeground))
+      .child(label), "scm-commit", hint);
+  }
+
   render(cx) {
     this.takeRequests(cx);
-    const here = location();
-    if (here && JSON.stringify([here.cwd, here.on]) !== this.context) this.refresh(cx);
     const t = theme(), g = gh(t);
     const rows = this.rows();
     return v_flex().id("vsc-scm").size_full().min_h(0).text_size(13).text_color(t.foreground)
@@ -345,11 +409,7 @@ export class SourceControl {
           .border_color(this.typing ? g.focusBorder : g.inputBorder).text_color(g.inputForeground).cursor_text()
           .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
           .child(Textarea.new(this.input)))
-        .child(div().id("vsc-scm-commit").h(24).flex().items_center().justify_center().gap(4).rounded(4)
-          .bg(g.button).text_color(g.buttonForeground).hover(s => s.bg(g.buttonHover))
-          .when(this.busy, el => el.opacity(0.6))
-          .on_click((_e, cx) => this.commit(cx))
-          .child(icon("check", 16).text_color(g.buttonForeground)).child("Commit")))
+        .child(this.button(g)))
       .when(Boolean(this.note), el => el.child(div().px(13).pt(6).text_size(12).text_color(g.git.D).child(this.note)))
       .child(div().flex_1().min_h(0).mt(6).relative()
         .child(v_flex().id("vsc-scm-list").absolute().inset_0().overflow_y_scroll()
@@ -376,13 +436,13 @@ export class ConfirmView {
     this.busy = false; this.error = null;
   }
 
-  run(cx) {
+  run(cx, steps = props().steps) {
     const p = props();
     if (this.busy) return;
     this.busy = true; this.error = null;
     cx.spawn(async cx => {
       try {
-        for (const args of p.steps) await git(p.root, p.on, args);
+        for (const args of steps) await git(p.root, p.on, args, { network: Boolean(p.network) });
         if (p.commit) setShared(COMMITTED, Date.now());
         setShared(DIRTY, Date.now());
         closeOverlay(p.overlay);
@@ -403,7 +463,7 @@ export class ConfirmView {
       .on_click((_e, cx) => click(cx)).child(label);
     return v_flex().id("vsc-confirm").track_focus(this.focus).size_full().p(20).gap(8).bg(t.popover).text_size(13)
       .on_key_down((e, cx) => {
-        if (e.key === "enter") this.run(cx);
+        if (e.key === "enter") this.run(cx, (p.choices?.[0] ?? p).steps);
         else if (e.key === "escape") closeOverlay(p.overlay);
         else return;
         cx.stop_propagation();
@@ -412,7 +472,8 @@ export class ConfirmView {
       .child(div().text_color(t.muted).child(this.error ?? p.detail ?? ""))
       .child(div().flex_1())
       .child(h_flex().justify_end().gap(8)
-        .child(button("vsc-confirm-yes", this.busy ? "Working…" : p.primary ?? "OK", true, cx => this.run(cx)))
+        .when(!p.choices, el => el.child(button("vsc-confirm-yes", this.busy ? "Working…" : p.primary ?? "OK", true, cx => this.run(cx))))
+        .children((p.choices ?? []).map((c, i) => button(`vsc-confirm-${i}`, c.label, i === 0, cx => this.run(cx, c.steps))))
         .child(button("vsc-confirm-no", "Cancel", false, () => closeOverlay(p.overlay))));
   }
 }

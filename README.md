@@ -55,6 +55,10 @@ Source Control works as VS Code's, on the repository of the focused pane's folde
 - The message box grows with its text (up to 10 lines). Enter starts a new line; Ctrl+Enter, the
   Commit button or the title bar's ✓ commits.
 - Commit takes what is staged. With nothing staged it asks to stage everything and commit.
+- With nothing to commit, on a branch that has no upstream, the button becomes **Publish Branch**:
+  `git push -u <remote> <branch>`, as VS Code's. With several remotes it asks which one; with
+  none it says so. A push that needs a password fails rather than waits (there is no prompt):
+  use an SSH key or a credential helper. (VS Code's Sync Changes button is not here.)
 - Files show as folder trees under Staged Changes, Changes and Merge Changes (conflicts), with
   VS Code's status letters (M, A, D, U, !) and counts.
 - Hovering a file, folder or group shows its actions: Open File, Discard Changes (asks first;
