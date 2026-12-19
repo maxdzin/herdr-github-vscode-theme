@@ -37,7 +37,7 @@ Switch back with `Ctrl+Shift+L` (or View › Switch Layout, or Manage › Switch
 | File | Part |
 |---|---|
 | `titlebar.js` | Menu bar, back/forward, command center, layout toggles, window buttons |
-| `activity.js` | Activity bar (Explorer, Files, Source Control, New agent, Machines, Manage) and the side bar title |
+| `activity.js` | Activity bar (Explorer, New agent, Files, Source Control, Machines, Manage) and the side bar title |
 | `tabs.js` | Editor tabs (VS Code modern style: the active tab is a rounded pill) |
 | `crumbs.js` | Pane header as breadcrumbs (program › folder › branch) |
 | `status.js` | Status bar (machine, branch, agent counts, pane, tab, zoom, program, bell) |

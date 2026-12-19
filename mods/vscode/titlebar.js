@@ -4,7 +4,7 @@ import { div, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { panes, run, setWindowTitle, settings, spaces, theme, window, agents } from "herdr";
 import { gh, hideTip, icon, inkOn, sidebarState, shortcutFor, syncActivityBar, tip, tipHover, toggleSidebar, toolbarHover } from "./common.js";
-import { MENUBAR, openMenu, openNewAgent } from "./menu.js";
+import { MENUBAR, openMenu, openNewAgent, warmNewMenu } from "./menu.js";
 
 const press = (_e, cx) => { cx.stop_propagation(); hideTip(cx); };
 
@@ -52,6 +52,7 @@ export class TitleBar {
     const tab = space?.tabs.find(x => x.active);
     this.syncWindowTitle(space, tab);
     syncActivityBar();
+    warmNewMenu(); // so the new-agent menu opens at its size the first time too
     const mac = w?.platform === "macos";
     const lights = mac && w?.titlebar === "none" && !w?.fullscreen;
     const needs = agents().filter(a => a.status === "blocked").length;
