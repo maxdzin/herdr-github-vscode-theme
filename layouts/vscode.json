@@ -267,7 +267,7 @@
               "id": "tabs",
               "type": "block",
               "size": {
-                "px": 32
+                "px": 31
               },
               "content": {
                 "mod": "vscode",

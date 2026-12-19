@@ -53,7 +53,9 @@ export class Tabs {
       const on = c.active;
       const ink = on ? t.foreground : t.muted;
       const showClose = on || this.hovered === c.id;
-      return tip(h_flex().id(`vsc-tab-${c.id}`).h(24).flex_none().pl(6).pr(4).gap(6).items_center().rounded(5)
+      // As VS Code's modern tabs: the icon 6px in, 10px from the text to the close button and 7px
+      // past it, the close button's room kept on every tab (it shows on hover).
+      return tip(h_flex().id(`vsc-tab-${c.id}`).h(24).flex_none().pl(6).pr(2).gap(6).items_center().rounded(5)
         .text_size(13).text_color(ink)
         .when(on, el => el.bg(g.inactiveSelection))
         .when(!on, el => el.hover(s => s.bg(t.hover)))
@@ -79,7 +81,7 @@ export class Tabs {
           .child(program.tint ? svg(program.icon).size(14).text_color(ink) : image(program.icon).size(14))))
         .child(div().min_w(0).max_w(200).truncate().child(name))
         .when(Boolean(c.zoomed), el => el.child(icon("minimize-2", 12).text_color(t.accent)))
-        .child(div().ml(4).w(18).h(18).flex_none().flex().items_center().justify_center()
+        .child(div().w(18).h(18).flex_none().flex().items_center().justify_center()
           .when(c.status === "working" && !showClose, el => el.child(icon("loader-circle", 12).text_color(t.working).spin(900)))
           .when((c.status === "blocked" || c.status === "done") && !showClose,
             el => el.child(div().size(7).rounded_full().bg(t[c.status])))
@@ -90,15 +92,17 @@ export class Tabs {
             .child(icon("x", 15)), `tab-x-${c.id}`, "Close")))), `tab-${c.id}`, name, "bottom", { hover: false });
     };
 
-    return h_flex().id("vsc-tabs").size_full().min_w(0).items_center().pl(5).bg(t.chrome).rounded_t(5)
+    // VS Code's tab bar: 32px under the card's outline (its 1px padding and this block's 31), the
+    // tabs 4px from the outline above, below and on the left, 2px apart.
+    return h_flex().id("vsc-tabs").size_full().min_w(0).items_center().pl(3).pt(3).pb(4).bg(t.chrome).rounded_t(5)
       .on_window_mouse_move(e => { if (e.pressed_button !== "left") this.pressed = null; })
       .on_scroll_wheel(e => {
         const dy = e.delta_lines?.y ?? (Math.abs(e.delta?.y ?? 0) > 20 ? e.delta.y : 0);
         if (dy) run(dy > 0 ? "tab.prev" : "tab.next");
       })
-      .child(h_flex().id("vsc-tab-scroll").flex_initial().min_w(0).h_full().items_center().gap(4).overflow_x_scroll().track_scroll(this.scroll)
+      .child(h_flex().id("vsc-tab-scroll").flex_initial().min_w(0).h_full().items_center().gap(2).overflow_x_scroll().track_scroll(this.scroll)
         .children(shown.map(item)))
-      .child(h_flex().flex_1().min_w(0).h_full().items_center().pl(4).pr(6).gap(2)
+      .child(h_flex().flex_1().min_w(0).h_full().items_center().pl(2).pr(2).gap(2)
         .child(this.action(g, "vsc-tab-new", "plus", "New Tab", () => run("tab.new")))
         .child(div().flex_1())
         .child(this.action(g, "vsc-tab-split", "columns-2", "Split Right", () => run("pane.split", { direction: "right" })))
