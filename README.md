@@ -58,7 +58,11 @@ Source Control works as VS Code's, on the repository of the focused pane's folde
 - With nothing to commit, on a branch that has no upstream, the button becomes **Publish Branch**:
   `git push -u <remote> <branch>`, as VS Code's. With several remotes it asks which one; with
   none it says so. A push that needs a password fails rather than waits (there is no prompt):
-  use an SSH key or a credential helper. (VS Code's Sync Changes button is not here.)
+  use an SSH key or a credential helper.
+- On a published branch with commits to pull or push, it becomes **Sync Changes 1↓ 2↑** (incoming
+  first, as of the last fetch: like VS Code, nothing fetches on its own). After VS Code's question
+  ("OK" or "OK, Don't Show Again") it runs `git pull --tags <remote> <branch>`, then, if anything
+  is left to push, `git push <remote> <branch>:<upstream branch>`.
 - Files show as folder trees under Staged Changes, Changes and Merge Changes (conflicts), with
   VS Code's status letters (M, A, D, U, !) and counts.
 - Hovering a file, folder or group shows its actions: Open File, Discard Changes (asks first;
