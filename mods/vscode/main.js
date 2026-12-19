@@ -2,8 +2,8 @@
 // One mod, several parts, picked by props().part: titlebar, activity, sidehead, tabs, crumbs,
 // status, menu (the drop-down menus it opens) and watch (rides along with herdr's own popups).
 import { View, div } from "gpui-kit";
-import { props } from "herdr";
-import { popupClosed } from "./common.js";
+import { nextCommand, props } from "herdr";
+import { onCommand, popupClosed } from "./common.js";
 import { ActivityBar, SideHead } from "./activity.js";
 import { Crumbs } from "./crumbs.js";
 import { MenuView } from "./menu.js";
@@ -27,6 +27,8 @@ export default class VSCodeShell extends View {
       case "watch": this.view = new Watch(); break;
       default: this.view = null;
     }
+    // Key commands ("vscode.<name>" in keys.json) reach every shown copy; onCommand acts once.
+    cx.spawn(async () => { for (;;) onCommand(await nextCommand()); });
   }
 
   render(cx) {

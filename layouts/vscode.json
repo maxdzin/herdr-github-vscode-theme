@@ -86,10 +86,10 @@
           "id": "activity-solo",
           "type": "block",
           "size": {
-            "px": 44
+            "px": 46
           },
-          "min": 44,
-          "max": 44,
+          "min": 46,
+          "max": 46,
           "background": "background",
           "border": {
             "width": 1,

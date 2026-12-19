@@ -2,7 +2,7 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { closeOverlay, machines, openOverlay, props, run, spaces, theme } from "herdr";
-import { gh, icon, openForeign, popupClosed, shortcutFor, togglePopup, toggleView } from "./common.js";
+import { gh, icon, openForeign, popupClosed, setSidebar, shortcutFor, toggleSidebar, togglePopup, toggleView } from "./common.js";
 
 const SEP = "-";
 const item = (label, command, args, key) => ({ label, command, args, key: key ?? command });
@@ -70,7 +70,7 @@ export const MENUS = {
     { label: "Files", action: () => toggleView("files") },
     { label: "Source Control", action: () => toggleView("changes") },
     SEP,
-    item("Toggle Primary Side Bar", "layout.toggle", { id: "sidebar" }, "layout.toggle:sidebar"),
+    { label: "Toggle Primary Side Bar", action: toggleSidebar, key: "vscode.toggle_sidebar" },
     item("Toggle Activity Bar", "layout.toggle", { id: "activity" }, "layout.toggle:activity"),
     item("Toggle Status Bar", "layout.toggle", { id: "statusbar" }, "layout.toggle:statusbar"),
     SEP,
@@ -105,7 +105,7 @@ export const MENUS = {
     item("New Tab", "tab.new"),
     { label: "New Agent…", action: newAgent },
     SEP,
-    item("Hide Side Bar", "layout.hide", { id: "sidebar" }, "layout.toggle:sidebar"),
+    { label: "Hide Side Bar", action: () => setSidebar(false), key: "vscode.toggle_sidebar" },
   ],
   editor: [
     item("New Tab", "tab.new"),

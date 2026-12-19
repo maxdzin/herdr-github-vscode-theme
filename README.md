@@ -13,6 +13,14 @@ cp -r layouts themes mods ~/.config/herdr-app/
 herdr-app do layout.switch '{"name":"vscode"}'
 ```
 
+Then, in `~/.config/herdr-app/keys.json`, bind `Ctrl+Shift+B` to the mod's side bar toggle while
+this layout shows, so that the activity bar stays put (Herdr's own `layout.toggle:sidebar` bypasses
+the mod and makes the editor jump for a frame). Other layouts keep the global binding:
+
+```json
+"layout:vscode": { "ctrl-shift-b": "vscode.toggle_sidebar" }
+```
+
 | File | Goes to | What it is |
 |---|---|---|
 | `layouts/vscode.json` | `~/.config/herdr-app/layouts/` | The layout ("VS Code"): title bar, activity bar, side bar, editor card, status bar |

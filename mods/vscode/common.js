@@ -32,18 +32,45 @@ export function sidebarState() {
 // VS Code: clicking the shown view's icon closes the sidebar; any other opens it on that view.
 export function toggleView(id) {
   const { visible, view } = sidebarState();
-  if (visible && view === id) { run("layout.hide", { id: "sidebar" }); return; }
+  if (visible && view === id) { setSidebar(false); return; }
   if (view !== id) run("layout.select", { stack: "side-body", child: id });
-  if (!visible) run("layout.show", { id: "sidebar" });
+  if (!visible) setSidebar(true);
 }
 
-export const toggleSidebar = () => run("layout.toggle", { id: "sidebar" });
+// Shows or hides the side bar, swapping the activity bar + side bar card for the standalone
+// activity bar in the same update, so nothing on the left moves: VS Code's toggle is instant and
+// its activity bar stays put. (Left to syncActivityBar, the swap would wait a frame: the editor
+// would jump to the window's edge and back.)
+export function setSidebar(show) {
+  const bar = findNode(layout(), "activity");
+  run(show ? "layout.show" : "layout.hide", { id: "sidebar" });
+  run(show || bar?.hidden ? "layout.hide" : "layout.show", { id: "activity-solo" });
+}
+
+export const toggleSidebar = () => setSidebar(!sidebarState().visible);
+
+// The mod's key commands: "vscode.<name>" in keys.json (the layout:vscode section binds
+// ctrl-shift-b to toggle_sidebar, in place of herdr's layout.toggle:sidebar, which would bypass
+// setSidebar). Herdr may hand a command to every shown copy of this mod; module state is shared by
+// all of them, so the first copy acts and the others, arriving at the same moment, are ignored.
+// That also absorbs a held key's auto-repeat.
+const COMMANDS = { toggle_sidebar: toggleSidebar };
+const SAME_COMMAND_MS = 150;
+let lastCommand = { name: null, at: 0 };
+
+export function onCommand(name) {
+  const now = Date.now();
+  if (name === lastCommand.name && now - lastCommand.at < SAME_COMMAND_MS) return;
+  lastCommand = { name, at: now };
+  COMMANDS[name]?.();
+}
 
 // As in VS Code, the activity bar and the side bar are one card: the layout's "sidebar" row, which
 // whatever hides the side bar hides (ctrl-shift-b, the menus, the activity bar). With it hidden,
 // the activity bar stands alone as "activity-solo", shown here while "activity" isn't hidden.
 // Layouts can't make one node's visibility follow another's, so the title bar calls this when
-// it renders, which it does on every layout change. Showing and hiding are idempotent.
+// it renders, which it does on every layout change: it catches what doesn't go through
+// setSidebar (herdr's own ctrl-shift-b runs layout.toggle:sidebar). Show and hide are idempotent.
 export function syncActivityBar() {
   const root = layout();
   const [card, bar, solo] = ["sidebar", "activity", "activity-solo"].map(id => findNode(root, id));
