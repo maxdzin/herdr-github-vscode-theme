@@ -3,7 +3,7 @@
 import { div, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { panes, run, setWindowTitle, settings, spaces, theme, window, agents } from "herdr";
-import { hideTip, icon, inkOn, sidebarState, shortcutFor, tip, toggleSidebar } from "./common.js";
+import { gh, hideTip, icon, inkOn, sidebarState, shortcutFor, tip, toggleSidebar } from "./common.js";
 import { MENUBAR, openMenu, openNewAgent } from "./menu.js";
 
 const press = (_e, cx) => { cx.stop_propagation(); hideTip(cx); };
@@ -35,6 +35,7 @@ export class TitleBar {
 
   render() {
     const t = theme();
+    const g = gh(t); // titleBar.activeForeground / inactiveForeground for the menu bar
     const w = window();
     const space = spaces().find(s => s.active);
     const tab = space?.tabs.find(x => x.active);
@@ -46,7 +47,7 @@ export class TitleBar {
 
     const menus = h_flex().h_full().items_center().gap(1).children(MENUBAR.map(([name, label]) =>
       div().id(`vsc-mb-${name}`).h(24).px(7).flex().items_center().rounded(5).text_size(13)
-        .text_color(w?.active === false ? t.muted : t.foreground)
+        .text_color(w?.active === false ? g.titleInactive : g.title)
         .hover(s => s.bg(t.hover).text_color(t.foreground))
         .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); openMenu(name, e); })
         .child(label)));

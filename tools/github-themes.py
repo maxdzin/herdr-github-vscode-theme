@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Build themes/github-light.json and themes/github-dark.json from the GitHub VS Code theme source.
+"""Build Herdr themes (themes/github-*.json) from every GitHub VS Code theme.
 
-Every color comes from a key of the classic "GitHub Light" / "GitHub Dark" themes
-(themes/light.json, themes/dark.json in github.com/primer/github-vscode-theme), never from
-"GitHub Light Default" / "GitHub Dark Default". The table below says which key feeds each Herdr
-color; one key serves both themes. `vscode` carries the keys the mod draws with that Herdr has no
-name for: Herdr refuses unknown fields in a theme file, so they go to mods/vscode/vscode-colors.js,
-keyed by theme name, and the mod picks the active theme's.
+The source is a clone of github.com/primer/github-vscode-theme with `npm install && npm run build`
+done, which writes all nine themes to its themes/ folder (only the classic light.json and dark.json
+are committed). Each Herdr theme is named after its source file: "GitHub Light" (light.json) is
+github-light, "GitHub Dark Dimmed" (dark-dimmed.json) is github-dark-dimmed, and so on.
+
+The tables below say which VS Code key feeds each Herdr color, the same key for every theme; a
+list is a fallback chain, as VS Code itself falls back when a theme leaves a key out. The VSCODE
+table holds the colors the mod draws with that Herdr has no name for: Herdr refuses unknown fields
+in a theme file, so they go to mods/vscode/vscode-colors.js, keyed by theme name, and the mod picks
+the active theme's.
 """
 import argparse
 import json
@@ -15,14 +19,29 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
 
-VARIANTS = {"github-light": ("light.json", "GitHub Light"), "github-dark": ("dark.json", "GitHub Dark")}
+# Herdr theme name: (source file, the theme's name in it). The classic pair first.
+VARIANTS = {
+    "github-light": ("light.json", "GitHub Light"),
+    "github-dark": ("dark.json", "GitHub Dark"),
+    "github-light-default": ("light-default.json", "GitHub Light Default"),
+    "github-dark-default": ("dark-default.json", "GitHub Dark Default"),
+    "github-dark-dimmed": ("dark-dimmed.json", "GitHub Dark Dimmed"),
+    "github-light-high-contrast": ("light-high-contrast.json", "GitHub Light High Contrast"),
+    "github-dark-high-contrast": ("dark-high-contrast.json", "GitHub Dark High Contrast"),
+    "github-light-colorblind": ("light-colorblind.json", "GitHub Light Colorblind"),
+    "github-dark-colorblind": ("dark-colorblind.json", "GitHub Dark Colorblind"),
+}
+
+# Herdr colors are opaque. A translucent VS Code color is laid over what VS Code draws it on:
+# list colors over the side bar, everything else over the editor.
+BASE = {"list.": "sideBar.background"}
 
 # Herdr's terminal colors.
 TERMINAL = {
     "background": "editor.background",
     "foreground": "terminal.foreground",
     "selection": "editor.selectionBackground",  # translucent: laid over editor.background
-    "cursor": "terminalCursor.foreground",
+    "cursor": ["terminalCursor.foreground", "editorCursor.foreground"],
 }
 ANSI = [f"terminal.ansi{n}" for n in ("Black", "Red", "Green", "Yellow", "Blue", "Magenta", "Cyan", "White")]
 ANSI += [f"terminal.ansiBright{n}" for n in ("Black", "Red", "Green", "Yellow", "Blue", "Magenta", "Cyan", "White")]
@@ -39,7 +58,7 @@ COLORS = {
     "selected": "list.activeSelectionBackground",
     "border": "editorGroup.border",
     "input": "input.border",
-    "foreground": "titleBar.activeForeground",
+    "foreground": "tab.activeForeground",
     "muted": "descriptionForeground",
     "dim": "activityBar.inactiveForeground",
     "accent": "activityBarBadge.background",
@@ -59,6 +78,8 @@ COLORS = {
 VSCODE = {
     "list.inactiveSelectionBackground": "list.inactiveSelectionBackground",  # current tab, activity item
     "statusBar.foreground": "statusBar.foreground",
+    "titleBar.activeForeground": "titleBar.activeForeground",  # the menu bar
+    "titleBar.inactiveForeground": "titleBar.inactiveForeground",
     "menu.background": "dropdown.background",  # VS Code's default for menu.*
     "menu.foreground": "dropdown.foreground",
     "menu.selectionBackground": "list.activeSelectionBackground",
@@ -86,10 +107,12 @@ def over(c, base):
 
 def build(src):
     c = src["colors"]
-    def get(key):
-        if key not in c:
-            sys.exit(f'{src["name"]}: no "{key}"')
-        return over(c[key], c["editor.background"])
+    def get(keys):
+        for key in [keys] if isinstance(keys, str) else keys:
+            if key in c:
+                base = next((c[b] for p, b in BASE.items() if key.startswith(p)), c["editor.background"])
+                return over(c[key], base)
+        sys.exit(f'{src["name"]}: none of {keys}')
     theme = {k: get(v) for k, v in TERMINAL.items()}
     theme["ansi"] = [get(k) for k in ANSI]
     theme["colors"] = {k: get(v) for k, v in COLORS.items()}
@@ -105,7 +128,10 @@ def main():
     args = ap.parse_args()
     extra = {}
     for out, (file, name) in VARIANTS.items():
-        src = json.loads((args.source / "themes" / file).read_text())
+        path = args.source / "themes" / file
+        if not path.exists():
+            sys.exit(f"{path} is missing: run `npm install && npm run build` in {args.source}")
+        src = json.loads(path.read_text())
         if src.get("name") != name:
             sys.exit(f'{file} is "{src.get("name")}", expected "{name}"')
         theme, extra[out] = build(src)

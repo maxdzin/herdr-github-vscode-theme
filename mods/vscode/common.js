@@ -107,6 +107,8 @@ export function gh(t) {
     // The current activity item and tab pill (VS Code's modern UI)
     inactiveSelection: v["list.inactiveSelectionBackground"] ?? t.selected,
     status: v["statusBar.foreground"] ?? t.muted,
+    title: v["titleBar.activeForeground"] ?? t.foreground,
+    titleInactive: v["titleBar.inactiveForeground"] ?? t.muted,
     menu: v["menu.background"] ?? t.popover,
     menuForeground: v["menu.foreground"] ?? t.foreground,
     menuSelection: v["menu.selectionBackground"] ?? t.selected,

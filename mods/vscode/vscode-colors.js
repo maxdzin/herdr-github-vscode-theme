@@ -4,6 +4,8 @@ export const VSCODE_COLORS = {
   "github-light": {
     "list.inactiveSelectionBackground": "#e8eaed",
     "statusBar.foreground": "#586069",
+    "titleBar.activeForeground": "#2f363d",
+    "titleBar.inactiveForeground": "#6a737d",
     "menu.background": "#fafbfc",
     "menu.foreground": "#2f363d",
     "menu.selectionBackground": "#e2e5e9",
@@ -14,11 +16,97 @@ export const VSCODE_COLORS = {
   "github-dark": {
     "list.inactiveSelectionBackground": "#282e34",
     "statusBar.foreground": "#d1d5da",
+    "titleBar.activeForeground": "#e1e4e8",
+    "titleBar.inactiveForeground": "#959da5",
     "menu.background": "#2f363d",
     "menu.foreground": "#e1e4e8",
     "menu.selectionBackground": "#39414a",
     "editorHoverWidget.background": "#1f2428",
     "editorHoverWidget.foreground": "#d1d5da",
     "editorHoverWidget.border": "#1b1f23"
+  },
+  "github-light-default": {
+    "list.inactiveSelectionBackground": "#e5e8eb",
+    "statusBar.foreground": "#59636e",
+    "titleBar.activeForeground": "#59636e",
+    "titleBar.inactiveForeground": "#59636e",
+    "menu.background": "#ffffff",
+    "menu.foreground": "#1f2328",
+    "menu.selectionBackground": "#e5e8eb",
+    "editorHoverWidget.background": "#ffffff",
+    "editorHoverWidget.foreground": "#1f2328",
+    "editorHoverWidget.border": "#d1d9e0"
+  },
+  "github-dark-default": {
+    "list.inactiveSelectionBackground": "#1a1e24",
+    "statusBar.foreground": "#9198a1",
+    "titleBar.activeForeground": "#9198a1",
+    "titleBar.inactiveForeground": "#9198a1",
+    "menu.background": "#010409",
+    "menu.foreground": "#f0f6fc",
+    "menu.selectionBackground": "#1a1e24",
+    "editorHoverWidget.background": "#010409",
+    "editorHoverWidget.foreground": "#f0f6fc",
+    "editorHoverWidget.border": "#3d444d"
+  },
+  "github-dark-dimmed": {
+    "list.inactiveSelectionBackground": "#252b34",
+    "statusBar.foreground": "#9198a1",
+    "titleBar.activeForeground": "#9198a1",
+    "titleBar.inactiveForeground": "#9198a1",
+    "menu.background": "#2a313c",
+    "menu.foreground": "#d1d7e0",
+    "menu.selectionBackground": "#252b34",
+    "editorHoverWidget.background": "#2a313c",
+    "editorHoverWidget.foreground": "#d1d7e0",
+    "editorHoverWidget.border": "#3d444d"
+  },
+  "github-light-high-contrast": {
+    "list.inactiveSelectionBackground": "#d1d9e0",
+    "statusBar.foreground": "#454c54",
+    "titleBar.activeForeground": "#454c54",
+    "titleBar.inactiveForeground": "#454c54",
+    "menu.background": "#ffffff",
+    "menu.foreground": "#010409",
+    "menu.selectionBackground": "#d1d9e0",
+    "editorHoverWidget.background": "#ffffff",
+    "editorHoverWidget.foreground": "#010409",
+    "editorHoverWidget.border": "#454c54"
+  },
+  "github-dark-high-contrast": {
+    "list.inactiveSelectionBackground": "#3d444d",
+    "statusBar.foreground": "#b7bdc8",
+    "titleBar.activeForeground": "#b7bdc8",
+    "titleBar.inactiveForeground": "#b7bdc8",
+    "menu.background": "#010409",
+    "menu.foreground": "#ffffff",
+    "menu.selectionBackground": "#3d444d",
+    "editorHoverWidget.background": "#010409",
+    "editorHoverWidget.foreground": "#ffffff",
+    "editorHoverWidget.border": "#b7bdc8"
+  },
+  "github-light-colorblind": {
+    "list.inactiveSelectionBackground": "#e5e8eb",
+    "statusBar.foreground": "#59636e",
+    "titleBar.activeForeground": "#59636e",
+    "titleBar.inactiveForeground": "#59636e",
+    "menu.background": "#ffffff",
+    "menu.foreground": "#1f2328",
+    "menu.selectionBackground": "#e5e8eb",
+    "editorHoverWidget.background": "#ffffff",
+    "editorHoverWidget.foreground": "#1f2328",
+    "editorHoverWidget.border": "#d1d9e0"
+  },
+  "github-dark-colorblind": {
+    "list.inactiveSelectionBackground": "#1a1e24",
+    "statusBar.foreground": "#9198a1",
+    "titleBar.activeForeground": "#9198a1",
+    "titleBar.inactiveForeground": "#9198a1",
+    "menu.background": "#010409",
+    "menu.foreground": "#f0f6fc",
+    "menu.selectionBackground": "#1a1e24",
+    "editorHoverWidget.background": "#010409",
+    "editorHoverWidget.foreground": "#f0f6fc",
+    "editorHoverWidget.border": "#3d444d"
   }
 };
