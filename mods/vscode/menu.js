@@ -200,7 +200,18 @@ const DYNAMIC = {
     ];
   },
 };
-const menuItems = name => DYNAMIC[name]?.() ?? MENUS[name] ?? [];
+// With no space open, the items that open a tab (`tab.new`) are left out, as there is nowhere to
+// put it; then no separator is left first, last or next to another.
+const tidy = items => {
+  const out = [];
+  for (const it of items) if (it !== SEP || (out.length && out[out.length - 1] !== SEP)) out.push(it);
+  if (out[out.length - 1] === SEP) out.pop();
+  return out;
+};
+const menuItems = name => {
+  const items = DYNAMIC[name]?.() ?? MENUS[name] ?? [];
+  return spaces().some(s => s.active) ? items : tidy(items.filter(it => it === SEP || it.command !== "tab.new"));
+};
 // What an item shows on its right: its own hint, or its command's keybinding.
 const keyText = it => it.hint ?? (it.key ? shortcutFor(it.key) : "");
 

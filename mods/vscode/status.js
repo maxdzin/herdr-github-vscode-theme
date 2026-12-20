@@ -20,12 +20,13 @@ export class StatusBar {
 
   // The focused pane's repository: its branch and upstream, how far apart they are, whether the
   // branch has a commit yet and the remotes, for the sync and publish items. A pane with no folder
-  // keeps the last one.
-  scan(cx) {
+  // keeps the last one. Called from render, it may not ask for another render (that one shows the
+  // change already).
+  scan(cx, rendering = false) {
     const here = repoLocation();
     if (!here || this.scanning || window()?.active === false) return;
     this.where = JSON.stringify([here.cwd, here.on]);
-    if (!here.cwd) { if (this.repo) { this.repo = null; cx.notify(); } return; }
+    if (!here.cwd) { if (this.repo) { this.repo = null; if (!rendering) cx.notify(); } return; }
     this.scanning = true;
     cx.spawn(async cx => {
       try {
@@ -143,7 +144,7 @@ export class StatusBar {
   render(cx) {
     this.takeRequests(cx);
     const here = repoLocation();
-    if (here && JSON.stringify([here.cwd, here.on]) !== this.where) this.scan(cx);
+    if (here && JSON.stringify([here.cwd, here.on]) !== this.where) this.scan(cx, true);
     const t = theme();
     const g = gh(t);
     const space = spaces().find(s => s.active);

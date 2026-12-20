@@ -109,14 +109,14 @@ export class FilesView {
 
   // Lists the folder and its open folders again, with their decorations. An open folder that is
   // gone closes.
-  refresh(cx) {
+  refresh(cx, rendering = false) {
     const here = location();
     if (here) {
       const key = JSON.stringify([here.cwd ?? null, here.on ?? null]);
       if (key !== this.context) this.visit(key, here);
     }
     if (this.loading) { this.again = true; return; }
-    if (!this.root) { cx.notify(); return; }
+    if (!this.root) { if (!rendering) cx.notify(); return; }
     this.loading = true;
     const context = this.context, root = this.root, on = this.on;
     cx.spawn(async cx => {
@@ -193,7 +193,7 @@ export class FilesView {
 
   render(cx) {
     const here = location();
-    if (here && JSON.stringify([here.cwd ?? null, here.on ?? null]) !== this.context) this.refresh(cx);
+    if (here && JSON.stringify([here.cwd ?? null, here.on ?? null]) !== this.context) this.refresh(cx, true);
     const t = theme(), g = gh(t);
     const name = this.root?.split(/[\\/]/).filter(Boolean).pop() ?? (this.root ? this.root : "No Folder Opened");
     const rows = this.folded || !this.root ? [] : this.rows("", 0, []);

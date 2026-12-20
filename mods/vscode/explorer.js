@@ -70,7 +70,7 @@ export class ExplorerAgents {
 
   render() {
     const t = theme(), g = gh(t);
-    const list = agents(), grouped = groupedBySpace();
+    const list = agents(), grouped = groupedBySpace(), selected = spaces().some(s => s.active);
     // Grouped by space there's no "Needs you" group, so the header says how many need you.
     const needs = grouped ? list.filter(a => a.status === "blocked").length : 0;
     // Herdr's sort menu, under the button and level with its right edge.
@@ -87,8 +87,9 @@ export class ExplorerAgents {
           .child(needs > 0 ? `${needs} ${needs === 1 ? "needs" : "need"} you` : ""),
         sort,
         list.length > 0 ? countBadge(g, list.length) : null))
-      .when(list.length === 0, el => el.child(div().px(16).text_size(12).line_height("18px").text_color(t.dim)
-        .child("Agents show up here once they report their status.")))
+      // With no space selected there's nowhere to start an agent, so it says to select one first.
+      .when(!selected || list.length === 0, el => el.child(div().px(20).py(12).text_size(13).line_height("20px").text_color(t.dim)
+        .child(selected ? "Agents show up here once they report their status." : "Select space to start")))
       .child(v_flex().id("vsc-agents").flex_1().min_h(0).px(8)
         .overflow_y_scrollbar().mode("hover").children(this.list.rows(t, false)));
   }
