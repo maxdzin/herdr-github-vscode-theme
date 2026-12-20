@@ -4,7 +4,7 @@ import { h_flex, v_flex } from "gpui-base";
 import { agents, theme, updates } from "herdr";
 import { VIEWS, gh, hideTip, icon, sidebarState, tip, tipHover, toggleView, toolbarHover } from "./common.js";
 import { openMenu, openNewAgent } from "./menu.js";
-import { requestScm } from "./scm.js";
+import { refreshPending, requestScm, scmRequest } from "./scm.js";
 
 const stop = (_e, cx) => cx.stop_propagation();
 
@@ -60,24 +60,36 @@ export class ActivityBar {
   }
 }
 
+// Refresh spins while its scan is pending, and for at least one turn so a quick one still shows.
+const TURN = 900;
+
 export class SideHead {
-  render() {
+  render(cx) {
     const t = theme();
     const g = gh(t);
     const { view } = sidebarState();
+    const req = scmRequest();
+    const turning = req?.what === "refresh" && Date.now() - req.at < TURN;
+    if (turning && this.turned !== req.at) {
+      this.turned = req.at;
+      cx.spawn(async cx => { await cx.sleep(Math.max(0, TURN - (Date.now() - req.at))); cx.notify(); });
+    }
+    const spinning = view === "changes" && (turning || refreshPending());
     const title = VIEWS.find(v => v.id === view)?.title ?? "Explorer";
     // A toolbar button: icon.foreground, over toolbar.hoverBackground on hover.
-    const button = (id, glyph, label, down) => tip(toolbarHover(div().id(id).size(24).flex_none().flex().items_center().justify_center().rounded(5), g)
+    const button = (id, glyph, label, down, spin = false) => tip(toolbarHover(div().id(id).size(24).flex_none().flex().items_center().justify_center().rounded(5), g)
       .accessibility_label(label)
       .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); hideTip(cx); down(e, cx); })
-      .child(icon(glyph, 16).text_color(g.icon)), id, label).flex_none();
+      .child(icon(glyph, 16).text_color(g.icon).when(spin, el => el.spin(TURN))), id, label).flex_none();
     return h_flex().id("vsc-sidehead").size_full().pl(12).pr(6).items_center().justify_between()
       // VS Code's view title: 12px semibold, 2px above the row's middle.
       .child(div().pb(4).text_size(12).font_semibold().text_color(t.foreground).child(title))
       .child(h_flex().items_center()
         // Source Control's Refresh, as VS Code's title action (its Commit is the big button).
         .when(view === "changes", el => el
-          .child(button("vsc-scm-refresh", "refresh-cw", "Refresh", () => requestScm("refresh"))))
-        .child(button("vsc-side-more", "ellipsis", "More Actions…", e => openMenu("side", e))));
+          .child(button("vsc-scm-refresh", "rotate-cw", "Refresh", () => requestScm("refresh"), spinning)))
+        // More Actions (new space, tab or agent; hide the side bar) belongs to Explorer only.
+        .when(view === "explorer", el => el
+          .child(button("vsc-side-more", "ellipsis", "More Actions…", e => openMenu("side", e)))));
   }
 }

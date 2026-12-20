@@ -30,7 +30,7 @@ ICONS = [
     "plus", "columns-2", "rows-2", "ellipsis", "chevron-right", "git-branch", "maximize-2", "minimize-2",
     "loader-circle", "check",
     # source control
-    "undo-2", "file-symlink", "folder", "folder-open", "file", "refresh-cw", "cloud-upload", "arrow-up", "arrow-down",
+    "undo-2", "file-symlink", "folder", "folder-open", "file", "refresh-cw", "rotate-cw", "cloud-upload", "arrow-up", "arrow-down",
     # status bar
     "chevrons-right-left", "server", "circle-exclamation-point", "circle-check", "gallery-horizontal-end",
     "terminal", "bell",

@@ -26,7 +26,7 @@ export default class VSCodeShell extends View {
       case "sidehead": this.view = new SideHead(); break;
       case "tabs": this.view = new Tabs(); break;
       case "crumbs": this.view = new Crumbs(); break;
-      case "status": this.view = new StatusBar(); break;
+      case "status": this.view = new StatusBar(cx); break;
       case "menu": this.view = new MenuView(cx); break;
       case "watch": this.view = new Watch(); break;
       case "spaces": this.view = new ExplorerSpaces(cx); break;

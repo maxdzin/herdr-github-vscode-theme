@@ -1,15 +1,129 @@
 // VS Code's status bar: statusBar.background (the editor's color), statusBar.foreground text,
-// no top line (as in the modern UI). Left: machine (the remote indicator), branch, agent counts.
+// no top line (as in the modern UI). Left: machine (the remote indicator), branch and sync, agent counts.
 // Right: focused pane, tab, zoom, program and the notifications bell.
 import { div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { agents, focused, panes, run, settings, spaces, theme, updates } from "herdr";
+import { agents, exec, focused, panes, run, settings, spaces, theme, updates, window } from "herdr";
 import { gh, hideTip, icon, inkOn, mix, tip, toggleView } from "./common.js";
 import { openMachines } from "./menu.js";
+import { askPublish, askSync, publishTo, pullPush, repoLocation, scmRequest, syncing, tellError, tracking } from "./scm.js";
 
 const stop = (_e, cx) => cx.stop_propagation();
 
 export class StatusBar {
+  constructor(cx) {
+    this.repo = null; this.where = null; this.scmHover = false;
+    this.request = scmRequest()?.at ?? 0;
+    this.scan(cx);
+    cx.timer.every(3000, cx => this.scan(cx));
+  }
+
+  // The focused pane's repository: its branch and upstream, how far apart they are, whether the
+  // branch has a commit yet and the remotes, for the sync and publish items. A pane with no folder
+  // keeps the last one.
+  scan(cx) {
+    const here = repoLocation();
+    if (!here || this.scanning || window()?.active === false) return;
+    this.where = JSON.stringify([here.cwd, here.on]);
+    if (!here.cwd) { if (this.repo) { this.repo = null; cx.notify(); } return; }
+    this.scanning = true;
+    cx.spawn(async cx => {
+      try {
+        const top = await exec("git", ["rev-parse", "--show-toplevel"], { cwd: here.cwd, on: here.on });
+        const root = top.code === 0 ? top.stdout.trim() : null;
+        let repo = null;
+        if (root) {
+          const [head, commit, remotes] = await Promise.all([
+            exec("git", ["symbolic-ref", "--short", "-q", "HEAD"], { cwd: root, on: here.on }),
+            exec("git", ["rev-parse", "--verify", "-q", "HEAD"], { cwd: root, on: here.on }),
+            exec("git", ["remote"], { cwd: root, on: here.on }),
+          ]);
+          const branch = head.stdout.trim() || null;
+          repo = { root, on: here.on, branch, hasHead: commit.code === 0,
+            remotes: remotes.stdout.split("\n").map(r => r.trim()).filter(Boolean),
+            ...(await tracking(root, here.on, branch)) };
+        }
+        if (JSON.stringify(repo) !== JSON.stringify(this.repo)) { this.repo = repo; cx.notify(); }
+      } catch { /* not a repository, or git is missing: no sync item */ }
+      finally { this.scanning = false; }
+    });
+  }
+
+  // Sync Changes, as Source Control's (see pullPush in scm.js), after the same question.
+  sync(cx, confirmed = false) {
+    const r = this.repo;
+    if (!r?.upstream || !r.branch || syncing(r.root)) return;
+    if (!confirmed && askSync(r.upstream, "status")) return;
+    cx.spawn(async cx => {
+      try { await pullPush(r.root, r.on, r.branch, r.upstream); }
+      catch (e) { tellError("Couldn't sync changes", e); }
+      finally { this.scan(cx); }
+    });
+  }
+
+  // Publish Branch, as Source Control's (see publishTo in scm.js): to the only remote, or the one
+  // picked when there are several. Published, the item turns into Sync at once.
+  publish(cx, remote = null) {
+    const r = this.repo;
+    if (!r?.branch || r.upstream || syncing(r.root)) return;
+    if (!r.remotes.length) return tellError("Couldn't publish the branch", "Your repository has no remotes configured to publish to.");
+    if (!remote && r.remotes.length > 1) return askPublish(r.branch, r.remotes, "status");
+    remote ??= r.remotes[0];
+    cx.spawn(async cx => {
+      try {
+        await publishTo(r.root, r.on, r.branch, remote);
+        if (this.repo?.root === r.root) { this.repo = { ...this.repo, upstream: { remote, name: r.branch }, ahead: 0, behind: 0 }; cx.notify(); }
+      } catch (e) { tellError("Couldn't publish the branch", e); }
+      finally { this.scan(cx); }
+    });
+  }
+
+  // The question's OK (or the remote picked) comes back as a request for whoever asked: here, "status".
+  takeRequests(cx) {
+    const req = scmRequest();
+    if (!req || req.at <= this.request) return;
+    this.request = req.at;
+    if (req.by !== "status") return;
+    if (req.what === "sync") cx.spawn(async cx => { await cx.sleep(0); this.sync(cx, true); });
+    if (req.what === "publish") cx.spawn(async cx => { await cx.sleep(0); this.publish(cx, req.remote); });
+  }
+
+  // VS Code's source control items, branch and Sync Changes (or Publish Branch), as one compact
+  // group: square where they meet, rounded outside. Hovering either gives the group
+  // statusBarItem.hoverBackground and the hovered one 12% more (#c6c6c6 next to #e1e1e1 on white,
+  // as VS Code). Sync shows on a branch with an upstream, with the commits to pull and push
+  // ("1↓ 2↑") when there are any; a branch with a commit and no upstream gets Publish Branch
+  // (cloud-upload) instead. Either spins refresh-cw while it works.
+  scmGroup(t, g, branch) {
+    const r = this.repo?.branch === branch ? this.repo : null;
+    const name = r?.root.split(/[\\/]/).filter(Boolean).pop();
+    const busy = syncing(r?.root);
+    const mode = r?.upstream ? "sync" : r?.hasHead ? "publish" : null;
+    const sync = Boolean(mode);
+    const counts = mode === "sync" && Boolean(r.ahead || r.behind);
+    const hover = mix(t.background, inkOn(t.background), 0.118), more = `${inkOn(t.background)}1e`;
+    const part = (id, label, children, down, el) => tip(el(h_flex().id(`vsc-sb-${id}`).h(24).gap(4).items_center())
+      .when(sync, el => el.hover(s => s.bg(more)))
+      .accessibility_label(label)
+      .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); hideTip(cx); down(e, cx); })
+      .children(children), `sb-${id}`, label, "top");
+    const label = `${name} (Git) - ${mode === "publish"
+      ? (busy ? "Publishing Branch..." : "Publish Branch")
+      : (busy ? "Synchronizing Changes..." : "Synchronize Changes")}`;
+    return h_flex().h_full().flex_none().px(2).items_center()
+      .child(h_flex().id("vsc-sb-scm").h(24).items_center().rounded(4)
+        .when(this.scmHover, el => el.bg(hover))
+        .on_hover((h, cx) => { this.scmHover = h; cx.notify(); })
+        .child(part("branch", name ? `${name} (Git) - ${branch}` : "Branch",
+          [icon("git-branch", 14), div().max_w(220).truncate().child(branch)], () => toggleView("changes"),
+          el => el.px(6).when(sync, el => el.rounded_l(4)).when(!sync, el => el.rounded(4))))
+        .when(sync, el => el.child(part(mode, label, [
+          busy ? icon("refresh-cw", 14).spin(900) : icon(mode === "publish" ? "cloud-upload" : "refresh-cw", 14),
+          ...(counts ? [div().child(`${r.behind}↓ ${r.ahead}↑`)] : []),
+        ], (_e, cx) => mode === "publish" ? this.publish(cx) : this.sync(cx),
+        // Icon only, a 24px square, as the status bar's other icon-only items.
+        el => (counts ? el.px(6) : el.w(24).justify_center()).rounded_r(4)))));
+  }
   // As VS Code draws status items: a 24px box with 4px corners (4px above and below it in the
   // 32px bar), 6px around its content,
   // 2px apart (17-18px between items' text), 4px from an icon to its text. On hover the box gets
@@ -26,7 +140,10 @@ export class StatusBar {
         .children(children), `sb-${id}`, label, "top"));
   }
 
-  render() {
+  render(cx) {
+    this.takeRequests(cx);
+    const here = repoLocation();
+    if (here && JSON.stringify([here.cwd, here.on]) !== this.where) this.scan(cx);
     const t = theme();
     const g = gh(t);
     const space = spaces().find(s => s.active);
@@ -49,8 +166,7 @@ export class StatusBar {
       // statusBarItem.remoteBackground / remoteForeground
       .child(this.item(t, "remote", "Machines", [icon(machine ? "server" : "chevrons-right-left", 14), div().child(machine ?? "This computer")],
         e => openMachines("machines:status", e)))
-      .when(Boolean(branch), el => el.child(this.item(t, "branch", "Branch", [icon("git-branch", 14), div().max_w(220).truncate().child(branch)],
-        () => toggleView("changes"))))
+      .when(Boolean(branch), el => el.child(this.scmGroup(t, g, branch)))
       // Packed like VS Code's problems item (⊗0 ⚠0 ⓘ1): 4px between every icon and count. A state
       // with agents in it takes the theme's color for it: warning, info, success.
       .child(this.item(t, "agents", "Agents: need you · working · finished", [
