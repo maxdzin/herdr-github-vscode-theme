@@ -55,17 +55,16 @@ export class Crumbs {
       .text_size(12.5).text_color(t.muted)
       .on_hover((h, cx) => { this.hovered = h; cx.notify(); })
       .on_click(() => run("pane.focus", { pane }))
-      .when(Boolean(pic) && !diff, el => el.child(div().flex_none().mr(2).opacity(p.focused || background ? 1 : 0.7).child(pic)))
-      .when(!diff, el => el.child(div().flex_none().max_w(240).truncate().text_color(p.focused ? t.foreground : t.muted).child(name)))
-      .children(parts.flatMap((part, i) => [...(diff && i === 0 ? [] : [sep()]), div().flex_none().max_w(200).truncate()
-        .when(i === parts.length - 1 && p.focused, el => el.text_color(t.foreground)).child(part)]))
-      .when(Boolean(p.branch) && !diff, el => el.child(sep()).child(h_flex().flex_none().gap(4).items_center()
-        .child(icon("git-branch", 12)).child(div().max_w(180).truncate().child(p.branch))))
-      .child(div().flex_1())
-      .when(p.zoomed, el => el.child(tip(div().id(`vsc-zoomed-${pane}`).flex_none().h(16).px(6).flex().items_center().rounded(8)
-        .bg(t.accent).text_size(10.5).font_semibold().text_color(t.accent_foreground).accessibility_label("Show all panes")
-        .on_click((_e, cx) => { cx.stop_propagation(); hideTip(cx); run("pane.zoom", { pane }); })
-        .child(`Zoomed · ${siblings}`), `zoomed-${pane}`, "Show all panes")))
+      // The trail takes what the controls leave and is cut off at its right end, so a long one never
+      // pushes the status, the hover controls or the Zoomed pill out of the pane.
+      .child(h_flex().flex_1().min_w(0).overflow_hidden().gap(4).items_center()
+        .when(Boolean(pic) && !diff, el => el.child(div().flex_none().mr(2).opacity(p.focused || background ? 1 : 0.7).child(pic)))
+        .when(!diff, el => el.child(div().flex_none().max_w(240).truncate().text_color(p.focused ? t.foreground : t.muted).child(name)))
+        .children(parts.flatMap((part, i) => [...(diff && i === 0 ? [] : [sep()]), div().flex_none().max_w(200).truncate()
+          .when(i === parts.length - 1 && p.focused, el => el.text_color(t.foreground)).child(part)]))
+        .when(Boolean(p.branch) && !diff, el => el.child(sep()).child(h_flex().flex_none().gap(4).items_center()
+          .child(icon("git-branch", 12)).child(div().max_w(180).truncate().child(p.branch))))
+      )
       .when(st === "working", el => el.child(icon("loader-circle", 12).text_color(t.working).spin(900)))
       .when(st === "blocked", el => el.child(div().flex_none().h(16).px(6).flex().items_center().rounded(8)
         .bg(t.blocked).text_size(10.5).font_semibold().text_color(inkOn(t.blocked)).child("Needs you")))
@@ -74,6 +73,10 @@ export class Crumbs {
         .child(this.button(c, `vsc-c-r-${pane}`, "columns-2", "Split Right", "pane.split", { direction: "right", pane }))
         .child(this.button(c, `vsc-c-d-${pane}`, "rows-2", "Split Down", "pane.split", { direction: "down", pane }))
         .child(this.button(c, `vsc-c-z-${pane}`, p.zoomed ? "minimize-2" : "maximize-2", p.zoomed ? "Restore" : "Maximize", "pane.zoom", { pane }))
-        .child(this.button(c, `vsc-c-x-${pane}`, "x", "Close Pane", "pane.close", { pane })));
+        .child(this.button(c, `vsc-c-x-${pane}`, "x", "Close Pane", "pane.close", { pane })))
+      .when(p.zoomed, el => el.child(tip(div().id(`vsc-zoomed-${pane}`).flex_none().h(16).px(6).flex().items_center().rounded(8)
+        .bg(t.accent).text_size(10.5).font_semibold().text_color(t.accent_foreground).accessibility_label("Show all panes")
+        .on_click((_e, cx) => { cx.stop_propagation(); hideTip(cx); run("pane.zoom", { pane }); })
+        .child(`Zoomed · ${siblings}`), `zoomed-${pane}`, "Show all panes")));
   }
 }

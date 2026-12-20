@@ -2,8 +2,8 @@
 // (where the system draws none) the window buttons.
 import { div, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { panes, run, setWindowTitle, settings, spaces, theme, window, agents } from "herdr";
-import { gh, hideTip, icon, inkOn, sidebarState, shortcutFor, syncActivityBar, tip, toggleSidebar, toolbarHover } from "./common.js";
+import { layout, panes, run, setWindowTitle, settings, spaces, theme, window, agents } from "herdr";
+import { findNode, gh, hideTip, icon, inkOn, sidebarState, shortcutFor, syncActivityBar, tip, toggleSidebar, toolbarHover } from "./common.js";
 import { MENUBAR, openMenu, openNewAgent, warmNewMenu } from "./menu.js";
 
 const press = (_e, cx) => { cx.stop_propagation(); hideTip(cx); };
@@ -70,7 +70,7 @@ export class TitleBar {
       .child(image("frame/welcome/herdr.png").size(16).rounded(3).flex_none().mr(4))
       .child(menus);
 
-    const ccTip = palette ? `Search or run (${palette})` : "Search or run";
+    const ccTip = palette ? `Open Quick Access (${palette})` : "Open Quick Access";
     const centerBox = h_flex().id("vsc-command-center").h(24).w_full().min_w(0).px(8).gap(6).items_center()
       .rounded(6).bg(t.raised).border(1).border_color(t.border).text_size(12.5).text_color(t.muted)
       .hover(s => s.bg(t.hover).text_color(t.foreground))
@@ -91,11 +91,12 @@ export class TitleBar {
       .child(tip(centerBox, "command-center", ccTip).flex_1().min_w(0).when(inactive, el => el.opacity(0.6)));
 
     const { visible } = sidebarState();
+    const statusShown = !findNode(layout(), "statusbar")?.hidden;
     const right = h_flex().flex_1().min_w(0).h_full().items_center().justify_end().gap(2)
-      // As VS Code's layout controls, the side bar toggle shows its state by its icon, not its color.
+      // As VS Code's layout controls, the side bar and status bar toggles show their state by their icons, not their color.
       .child(this.iconButton(c, "vsc-toggle-side", visible ? "panel-left" : "panel-left-dashed", "Toggle Primary Side Bar", toggleSidebar))
-      .child(this.iconButton(c, "vsc-split-down", "panel-bottom", "Split Down", () => run("pane.split", { direction: "down" })))
-      .child(this.iconButton(c, "vsc-split-right", "panel-right", "Split Right", () => run("pane.split", { direction: "right" })))
+      .child(this.iconButton(c, "vsc-toggle-status", statusShown ? "panel-bottom" : "panel-bottom-dashed", "Toggle Status Bar",
+        () => run("layout.toggle", { id: "statusbar" })))
       .when(Boolean(w?.buttons), el => el.child(h_flex().h_full().ml(4)
         .child(this.windowButton(c, "vsc-min", "minus", "Minimize", () => run("window.minimize")))
         .child(this.windowButton(c, "vsc-max", w.maximized ? "copy" : "square", w.maximized ? "Restore" : "Maximize", () => run("window.maximize")))
