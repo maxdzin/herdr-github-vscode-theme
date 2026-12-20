@@ -51,11 +51,12 @@ export class StatusBar {
         e => openMachines("machines:status", e)))
       .when(Boolean(branch), el => el.child(this.item(t, "branch", "Branch", [icon("git-branch", 14), div().max_w(220).truncate().child(branch)],
         () => toggleView("changes"))))
-      // Packed like VS Code's problems item (⊗0 ⚠0 ⓘ1): 4px between every icon and count.
+      // Packed like VS Code's problems item (⊗0 ⚠0 ⓘ1): 4px between every icon and count. A state
+      // with agents in it takes the theme's color for it: warning, info, success.
       .child(this.item(t, "agents", "Agents: need you · working · finished", [
-        icon("circle-exclamation-point", 14).text_color(blocked ? t.blocked : g.status), div().child(String(blocked)),
-        icon("loader-circle", 14).text_color(working ? t.working : g.status).when(working > 0, el => el.spin(1200)), div().child(String(working)),
-        icon("circle-check", 14).text_color(done ? t.done : g.status), div().child(String(done)),
+        icon("circle-exclamation-point", 14).text_color(blocked ? g.warning : g.status), div().child(String(blocked)),
+        icon("loader-circle", 14).text_color(working ? g.info : g.status).when(working > 0, el => el.spin(1200)), div().child(String(working)),
+        icon("circle-check", 14).text_color(done ? g.success : g.status), div().child(String(done)),
       ], () => toggleView("explorer"), 3));
 
     const right = h_flex().h_full().items_center()

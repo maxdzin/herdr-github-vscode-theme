@@ -173,6 +173,11 @@ export function gh(t) {
       U: v["gitDecoration.untrackedResourceForeground"] ?? t.done,
       "!": v["gitDecoration.conflictingResourceForeground"] ?? t.working,
     },
+    // The theme's warning, info and success colors (fgColor-attention, the accent's foreground,
+    // fgColor-success): its notification icons' and the added git decoration's.
+    warning: v["notificationsWarningIcon.foreground"] ?? t.working,
+    info: v["notificationsInfoIcon.foreground"] ?? t.done,
+    success: v["gitDecoration.addedResourceForeground"] ?? t.done,
     badge: v["badge.background"] ?? t.accent,
     badgeForeground: v["badge.foreground"] ?? t.accent_foreground,
     inputBackground: v["input.background"] ?? t.raised,

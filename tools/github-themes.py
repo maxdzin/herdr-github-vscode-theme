@@ -142,6 +142,10 @@ VSCODE = {
     "gitDecoration.deletedResourceForeground": "gitDecoration.deletedResourceForeground",
     "gitDecoration.untrackedResourceForeground": "gitDecoration.untrackedResourceForeground",
     "gitDecoration.conflictingResourceForeground": "gitDecoration.conflictingResourceForeground",
+    # the status bar's agent counts: needs you (warning), working (info), finished (success, the
+    # theme's fgColor-success, which it gives only to the added and untracked git decorations)
+    "notificationsWarningIcon.foreground": "notificationsWarningIcon.foreground",
+    "notificationsInfoIcon.foreground": "notificationsInfoIcon.foreground",
     "badge.background": "badge.background",
     "badge.foreground": "badge.foreground",
     "input.background": "input.background",
