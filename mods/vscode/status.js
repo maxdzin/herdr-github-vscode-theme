@@ -1,6 +1,6 @@
 // VS Code's status bar: statusBar.background (the editor's color), statusBar.foreground text,
 // no top line (as in the modern UI). Left: machine (the remote indicator), branch and sync, agent counts.
-// Right: focused pane, tab, zoom, program and the notifications bell.
+// Right: focused pane, program, zoom, tab and the notifications bell.
 import { div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { agents, exec, focused, panes, run, settings, spaces, theme, updates, window } from "herdr";
@@ -110,7 +110,7 @@ export class StatusBar {
     const label = `${name} (Git) - ${mode === "publish"
       ? (busy ? "Publishing Branch..." : "Publish Branch")
       : (busy ? "Synchronizing Changes..." : "Synchronize Changes")}`;
-    return h_flex().h_full().flex_none().px(2).items_center()
+    return h_flex().h_full().flex_none().px(3).items_center()
       .child(h_flex().id("vsc-sb-scm").h(24).items_center().rounded(4)
         .when(this.scmHover, el => el.bg(hover))
         .on_hover((h, cx) => { this.scmHover = h; cx.notify(); })
@@ -125,14 +125,14 @@ export class StatusBar {
         el => (counts ? el.px(6) : el.w(24).justify_center()).rounded_r(4)))));
   }
   // As VS Code draws status items: a 24px box with 4px corners (4px above and below it in the
-  // 32px bar), 6px around its content,
-  // 2px apart (17-18px between items' text), 4px from an icon to its text. On hover the box gets
+  // 32px bar), 6px around its content, 4px from an icon to its text. The boxes sit 6px apart
+  // (3px either side of each; VS Code's are 4px apart). On hover the box gets
   // statusBarItem.hoverBackground, which the GitHub theme leaves at VS Code's default:
   // 12% black on a light bar, 12% white on a dark one. The text keeps its color.
   // Its tooltip sits above it. An item with only an icon (`square`) is a 24px square.
   item(t, id, label, children, onDown, gap = 4, square = false) {
     const hover = mix(t.background, inkOn(t.background), 0.118); // #e1e1e1 on white, as VS Code
-    return h_flex().h_full().flex_none().px(2).items_center()
+    return h_flex().h_full().flex_none().px(3).items_center()
       .child(tip(h_flex().id(`vsc-sb-${id}`).h(24).px(6).gap(gap).items_center().rounded(4)
         .when(square, el => el.w(24).px(0).justify_center())
         .hover(s => s.bg(hover)).accessibility_label(label)
@@ -167,30 +167,33 @@ export class StatusBar {
       .child(this.item(t, "remote", "Machines", [icon(machine ? "server" : "chevrons-right-left", 14), div().child(machine ?? "This computer")],
         e => openMachines("machines:status", e)))
       .when(Boolean(branch), el => el.child(this.scmGroup(t, g, branch)))
-      // Packed like VS Code's problems item (⊗0 ⚠0 ⓘ1): 4px between every icon and count. A state
-      // with agents in it takes the theme's color for it: warning, info, success.
-      .child(this.item(t, "agents", "Agents: need you · working · finished", [
-        icon("circle-exclamation-point", 14).text_color(blocked ? g.warning : g.status), div().child(String(blocked)),
-        icon("loader-circle", 14).text_color(working ? g.info : g.status).when(working > 0, el => el.spin(1200)), div().child(String(working)),
-        icon("circle-check", 14).text_color(done ? g.success : g.status), div().child(String(done)),
-      ], () => toggleView("explorer"), 3));
+      // Packed like VS Code's problems item (⊗0 ⚠0 ⓘ1): 3px from each icon to its count, 6px
+      // between the states. A state with agents in it takes the theme's color for it: warning,
+      // info, success.
+      .child(this.item(t, "agents", "Status: need you · working · finished", [
+        [icon("circle-exclamation-point", 14).text_color(blocked ? g.warning : g.status), blocked],
+        [icon("loader-circle", 14).text_color(working ? g.info : g.status).when(working > 0, el => el.spin(1200)), working],
+        [icon("circle-check", 14).text_color(done ? g.success : g.status), done],
+      ].map(([glyph, n]) => h_flex().gap(3).items_center().child(glyph).child(div().child(String(n)))),
+      () => toggleView("explorer"), 6));
 
     const right = h_flex().h_full().items_center()
       .when(inTab.length > 1, el => el.child(this.item(t, "pane", "Focused pane",
         [div().child(`Pane ${Math.max(1, inTab.indexOf(pane) + 1)}/${inTab.length}`)])))
-      .when(tab && tab.panes !== undefined, el => el.child(this.item(t, "tab", "Tab",
-        [icon("gallery-horizontal-end", 14), div().child(`Tab ${tab.index}/${space.tabs.length}`)], () => run("tab.next"))))
-      .when(zoom !== 100, el => el.child(this.item(t, "zoom", "Reset zoom", [icon("search", 13), div().child(`${zoom}%`)], () => run("app.zoom_reset"))))
       .when(Boolean(program), el => el.child(this.item(t, "program", "Program", [
         program.icon ? (program.tint ? svg(program.icon).size(13).text_color(g.status) : image(program.icon).size(13)) : icon("terminal", 13),
         div().child(program.name)])))
+      .when(zoom !== 100, el => el.child(this.item(t, "zoom", "Reset zoom", [icon("search", 13), div().child(`${zoom}%`)], () => run("app.zoom_reset"))))
+      .when(tab && tab.panes !== undefined, el => el.child(this.item(t, "tab", "Tab",
+        [icon("gallery-horizontal-end", 14), div().child(`Tab ${tab.index}/${space.tabs.length}`)], () => run("tab.next"))))
       .child(this.item(t, "bell", update ? "An update is ready" : "No new notifications",
         [div().relative().child(icon("bell", 14)).when(update, el => el.child(div().absolute().top(-1).right(-1).size(6).rounded_full().bg(t.accent)))],
         () => run(update ? "app.settings" : "app.whats_new", update ? { section: "updates" } : {}), 4, true));
 
-    // 10px to the window's edge (20px to the first icon, 19px from the last, as in VS Code). No top line:
+    // 9px to the window's edge, and the first and last boxes' 3px: 12px (20px to the first icon, 19px
+    // from the last, as in VS Code). No top line:
     // the modern UI separates it from the cards with the 4px gap above.
-    return h_flex().id("vsc-status").size_full().px(10).justify_between().bg(t.background)
+    return h_flex().id("vsc-status").size_full().px(9).justify_between().bg(t.background)
       .text_size(12).text_color(g.status)
       .child(left).child(right);
   }
