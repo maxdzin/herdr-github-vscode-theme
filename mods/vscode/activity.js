@@ -4,7 +4,7 @@ import { h_flex, v_flex } from "gpui-base";
 import { agents, theme, updates } from "herdr";
 import { VIEWS, gh, hideTip, icon, sidebarState, tip, tipHover, toggleView, toolbarHover } from "./common.js";
 import { openMenu } from "./menu.js";
-import { refreshPending, requestScm, scmRequest } from "./scm.js";
+import { refreshPending, requestScm, scmHasFolder, scmRequest } from "./scm.js";
 
 const stop = (_e, cx) => cx.stop_propagation();
 
@@ -81,8 +81,9 @@ export class SideHead {
       // VS Code's view title: 12px semibold, 2px above the row's middle.
       .child(div().pb(4).text_size(12).font_semibold().text_color(t.foreground).child(title))
       .child(h_flex().items_center()
-        // Source Control's Refresh, as VS Code's title action (its Commit is the big button).
-        .when(view === "changes", el => el
+        // Source Control's Refresh, as VS Code's title action (its Commit is the big button); none
+        // without a folder, as in VS Code.
+        .when(view === "changes" && scmHasFolder(), el => el
           .child(button("vsc-scm-refresh", "rotate-cw", "Refresh", () => requestScm("refresh"), spinning)))
         // More Actions (new space, tab or agent; hide the side bar) belongs to Explorer only.
         .when(view === "explorer", el => el

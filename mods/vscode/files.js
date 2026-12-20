@@ -5,7 +5,7 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Scrollbar } from "gpui-base";
 import { exec, focused, panes, settings, spaces, theme, window } from "herdr";
-import { gh, icon, sidebarState } from "./common.js";
+import { emptyNote, gh, icon, sidebarState } from "./common.js";
 import { openDiff } from "./scm.js";
 
 // VS Code's Explorer, measured: 22px rows inset 5px, 8px a level, a 16px chevron, then a 16px icon
@@ -195,9 +195,11 @@ export class FilesView {
     const here = location();
     if (here && JSON.stringify([here.cwd ?? null, here.on ?? null]) !== this.context) this.refresh(cx, true);
     const t = theme(), g = gh(t);
-    const name = this.root?.split(/[\\/]/).filter(Boolean).pop() ?? (this.root ? this.root : "No Folder Opened");
-    const rows = this.folded || !this.root ? [] : this.rows("", 0, []);
-    const note = !this.root ? "No folder" : this.error ?? (!this.entries.has("") ? (this.loading ? "Loading…" : "") : rows.length ? "" : "This folder is empty");
+    // No folder (no space selected): VS Code's Explorer welcome text, without the folder header.
+    if (!this.root) return div().id("vsc-files").size_full().child(emptyNote(t, "You have not yet opened a folder."));
+    const name = this.root.split(/[\\/]/).filter(Boolean).pop() ?? this.root;
+    const rows = this.folded ? [] : this.rows("", 0, []);
+    const note = this.error ?? (!this.entries.has("") ? (this.loading ? "Loading…" : "") : rows.length ? "" : "This folder is empty");
     return v_flex().id("vsc-files").size_full().min_h(0).text_size(13).text_color(t.foreground)
       // The folder's section header (VS Code's pane header): it folds the tree.
       .child(h_flex().id("vsc-files-head").py(4).flex_none().pl(11).pr(8).items_center().cursor_pointer()

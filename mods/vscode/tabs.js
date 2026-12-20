@@ -107,8 +107,10 @@ export class Tabs {
         // only with a space open, as with none there is nowhere to put the tab.
         .when(Boolean(space), el => el.child(this.action(g, "vsc-tab-new", "square-dashed-plus", "New Tab…", e => openNewAgent("new-agent:tabs", e))))
         .child(div().flex_1())
-        .child(this.action(g, "vsc-tab-split", "columns-2", "Split Right", () => run("pane.split", { direction: "right" })))
-        .child(this.action(g, "vsc-tab-split-down", "rows-2", "Split Down", () => run("pane.split", { direction: "down" })))
-        .child(this.action(g, "vsc-tab-more", "ellipsis", "More Actions…", e => openMenu("editor", e))));
+        // Split and More Actions act on the space's panes: none without a space either.
+        .when(Boolean(space), el => el
+          .child(this.action(g, "vsc-tab-split", "columns-2", "Split Right", () => run("pane.split", { direction: "right" })))
+          .child(this.action(g, "vsc-tab-split-down", "rows-2", "Split Down", () => run("pane.split", { direction: "down" })))
+          .child(this.action(g, "vsc-tab-more", "ellipsis", "More Actions…", e => openMenu("editor", e)))));
   }
 }

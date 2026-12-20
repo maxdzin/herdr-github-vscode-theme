@@ -195,6 +195,11 @@ export function gh(t) {
   };
 }
 
+// A view's empty-state text (no space selected, no agents yet): one padding and color for all,
+// descriptionForeground (herdr's muted) as VS Code's welcome views.
+export const emptyNote = (t, text) =>
+  div().px(20).py(12).text_size(13).line_height("20px").text_color(t.muted).child(text);
+
 // VS Code's count badge (badge.background / .foreground): an 18px pill, at least round, 11px digits.
 export function countBadge(g, n) {
   return div().h(18).min_w(18).px(5).flex().flex_none().items_center().justify_center().rounded_full()

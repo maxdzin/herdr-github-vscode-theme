@@ -9,7 +9,7 @@ import {
   closeOverlay, exec, focused, openOverlay, panes, props, readTextFile, run, settings, setShared,
   shared, spaces, theme, watchFolder, window,
 } from "herdr";
-import { countBadge, gh, hideTip, icon, sidebarState, tip, toolbarHover } from "./common.js";
+import { countBadge, emptyNote, gh, hideTip, icon, sidebarState, tip, toolbarHover } from "./common.js";
 
 // Reads write nothing under .git (no index refresh, no lock): the folder watch would see it, and
 // every refresh would start the next one. Herdr's Changes reads the same way.
@@ -43,6 +43,8 @@ function location() {
   return { cwd: pane?.cwd || f?.cwd || space?.folder, on };
 }
 export const repoLocation = location;
+// Whether Source Control has a folder to show (none while no space is selected): its own test.
+export const scmHasFolder = () => Boolean((location() ?? shared(LAST))?.cwd);
 
 // The branch's upstream and how far apart they are, as of the last fetch (VS Code doesn't fetch
 // on its own either: git.autofetch is off by default).
@@ -229,7 +231,8 @@ export class SourceControl {
       this.context = key; this.root = null; this.groups = { merge: [], staged: [], changes: [] };
       this.selected = null; this.error = null;
     }
-    if (!cwd) { this.error = "No folder"; cx.notify(); return; }
+    this.noFolder = !cwd;
+    if (!cwd) { cx.notify(); return; }
     this.scan(cx, cwd, on);
   }
 
@@ -538,6 +541,9 @@ export class SourceControl {
   render(cx) {
     this.takeRequests(cx);
     const t = theme(), g = gh(t);
+    // No folder (no space selected): VS Code's welcome text in place of the message and its button.
+    if (this.noFolder) return div().id("vsc-scm").size_full()
+      .child(emptyNote(t, "In order to use Git features, you can open a folder containing a Git repository."));
     const rows = this.rows();
     return v_flex().id("vsc-scm").size_full().min_h(0).text_size(13).text_color(t.foreground)
       .child(v_flex().flex_none().px(13).pt(4).gap(10)
