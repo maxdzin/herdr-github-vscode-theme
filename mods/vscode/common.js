@@ -190,6 +190,12 @@ export function gh(t) {
   };
 }
 
+// VS Code's count badge (badge.background / .foreground): an 18px pill, at least round, 11px digits.
+export function countBadge(g, n) {
+  return div().h(18).min_w(18).px(5).flex().flex_none().items_center().justify_center().rounded_full()
+    .bg(g.badge).text_color(g.badgeForeground).text_size(11).text_center().child(String(n));
+}
+
 // A toolbar button's (or menu bar title's) hover, as VS Code draws it: toolbar.hoverBackground
 // behind it, a dashed toolbar.hoverOutline in high contrast, and no change to its color.
 export function toolbarHover(el, g) {

@@ -11,7 +11,7 @@ const stop = (_e, cx) => cx.stop_propagation();
 // activityBarBadge.background / .foreground
 function badge(t, text) {
   return h_flex().absolute().bottom(-2).right(-3).min_w(16).h(16).px(4).rounded(8).items_center().justify_center()
-    .bg(t.accent).text_size(9.5).font_semibold().text_color(t.accent_foreground).child(text);
+    .bg(t.accent).text_size(9.5).font_semibold().text_color(t.accent_foreground).text_center().child(text);
 }
 
 export class ActivityBar {
@@ -72,7 +72,8 @@ export class SideHead {
       .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); hideTip(cx); down(e, cx); })
       .child(icon(glyph, 16).text_color(g.icon)), id, label).flex_none();
     return h_flex().id("vsc-sidehead").size_full().pl(12).pr(6).items_center().justify_between()
-      .child(div().text_size(13).font_semibold().text_color(t.foreground).child(title))
+      // VS Code's view title: 12px semibold, 2px above the row's middle.
+      .child(div().pb(4).text_size(12).font_semibold().text_color(t.foreground).child(title))
       .child(h_flex().items_center()
         // Source Control's Refresh, as VS Code's title action (its Commit is the big button).
         .when(view === "changes", el => el

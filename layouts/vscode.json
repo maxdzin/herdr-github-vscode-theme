@@ -147,6 +147,7 @@
               },
               "background": "chrome",
               "radius": 5,
+              "resizable": false,
               "children": [
                 {
                   "id": "side-head",
@@ -184,7 +185,7 @@
                           },
                           "min": 90,
                           "content": {
-                            "mod": "sheet-side",
+                            "mod": "vscode",
                             "props": {
                               "part": "spaces"
                             }
@@ -212,7 +213,7 @@
                               "id": "agents",
                               "type": "block",
                               "content": {
-                                "mod": "sheet-side",
+                                "mod": "vscode",
                                 "props": {
                                   "part": "agents"
                                 }
@@ -229,9 +230,9 @@
                       "id": "files",
                       "type": "block",
                       "content": {
-                        "mod": "files",
+                        "mod": "vscode",
                         "props": {
-                          "bare": true
+                          "part": "files"
                         }
                       }
                     },

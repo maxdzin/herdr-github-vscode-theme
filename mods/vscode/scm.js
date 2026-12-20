@@ -9,7 +9,7 @@ import {
   closeOverlay, exec, focused, openOverlay, panes, props, readTextFile, run, settings, setShared,
   shared, spaces, theme, watchFolder, window,
 } from "herdr";
-import { gh, hideTip, icon, sidebarState, tip, toolbarHover } from "./common.js";
+import { countBadge, gh, hideTip, icon, sidebarState, tip, toolbarHover } from "./common.js";
 
 // Reads write nothing under .git (no index refresh, no lock): the folder watch would see it, and
 // every refresh would start the next one. Herdr's Changes reads the same way.
@@ -425,8 +425,7 @@ export class SourceControl {
         .text_color(g.git[letter] ?? t.muted).child(letter)))
       .when(row.kind === "dir", el => el.child(div().w(18).h(ROW).flex().flex_none().items_center().justify_end().pr(5)
         .child(div().size(5).rounded_full().bg(g.git[row.files[0]?.letter] ?? t.muted))))
-      .when(row.kind === "group", el => el.child(div().ml(4).h(18).min_w(18).px(5).flex().flex_none().items_center().justify_center()
-        .rounded_full().bg(g.badge).text_color(g.badgeForeground).text_size(11).child(String(files.length))));
+      .when(row.kind === "group", el => el.child(countBadge(g, files.length).ml(4)));
   }
 
   rows() {

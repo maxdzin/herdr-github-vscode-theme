@@ -34,6 +34,8 @@ ICONS = [
     # status bar
     "chevrons-right-left", "server", "circle-exclamation-point", "circle-check", "gallery-horizontal-end",
     "terminal", "bell",
+    # explorer (agents sort)
+    "layers", "clock",
 ]
 
 

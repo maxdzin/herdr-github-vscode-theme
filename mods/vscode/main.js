@@ -1,12 +1,14 @@
 // A VS Code-style shell for Herdr, colored by the GitHub Light / GitHub Dark themes.
 // One mod, several parts, picked by props().part: titlebar, activity, sidehead, tabs, crumbs,
-// status, menu (the drop-down menus it opens), watch (rides along with herdr's own popups), scm
-// (Source Control), diff (its diff or file tab) and confirm (its questions).
+// status, menu (the drop-down menus it opens), watch (rides along with herdr's own popups), spaces
+// and agents (Explorer), files (the Files view), scm (Source Control), diff (its diff or file tab) and confirm (its questions).
 import { View, div } from "gpui-kit";
 import { nextCommand, props } from "herdr";
 import { onCommand, popupClosed } from "./common.js";
 import { ActivityBar, SideHead } from "./activity.js";
 import { Crumbs } from "./crumbs.js";
+import { ExplorerAgents, ExplorerSpaces } from "./explorer.js";
+import { FilesView } from "./files.js";
 import { MenuView } from "./menu.js";
 import { ConfirmView, DiffView, SourceControl } from "./scm.js";
 import { StatusBar } from "./status.js";
@@ -27,6 +29,9 @@ export default class VSCodeShell extends View {
       case "status": this.view = new StatusBar(); break;
       case "menu": this.view = new MenuView(cx); break;
       case "watch": this.view = new Watch(); break;
+      case "spaces": this.view = new ExplorerSpaces(cx); break;
+      case "agents": this.view = new ExplorerAgents(cx); break;
+      case "files": this.view = new FilesView(cx); break;
       case "scm": this.view = new SourceControl(cx); break;
       case "diff": this.view = new DiffView(cx); break;
       case "confirm": this.view = new ConfirmView(cx); break;
