@@ -3,7 +3,7 @@ import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, theme, updates } from "herdr";
 import { VIEWS, gh, hideTip, icon, sidebarState, tip, tipHover, toggleView, toolbarHover } from "./common.js";
-import { openMenu, openNewAgent } from "./menu.js";
+import { openMenu } from "./menu.js";
 import { refreshPending, requestScm, scmRequest } from "./scm.js";
 
 const stop = (_e, cx) => cx.stop_propagation();
@@ -51,12 +51,8 @@ export class ActivityBar {
     }));
     return v_flex().id("vsc-activity").size_full().items_center().justify_between().py(5)
       .child(v_flex().items_center().gap(12).children(views))
-      // New agent sits at the bottom, over Manage; both menus open upward from there.
-      .child(v_flex().items_center().gap(12)
-        .child(this.item(t, "new", "square-dashed-plus", "New agent…",
-          { onDown: e => openNewAgent("new-agent:activity", e, { beside: "up" }) }))
-        .child(this.item(t, "manage", "settings", "Manage", { onDown: e => openMenu("manage", e, { beside: "up" }),
-          extra: el => el.when(update, el => el.child(div().absolute().top(4).right(4).size(7).rounded_full().bg(t.accent))) })));
+      .child(this.item(t, "manage", "settings", "Manage", { onDown: e => openMenu("manage", e, { beside: "up" }),
+        extra: el => el.when(update, el => el.child(div().absolute().top(4).right(4).size(7).rounded_full().bg(t.accent))) }));
   }
 }
 

@@ -6,7 +6,7 @@ import { div, image, svg } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { openOverlay, panes, run, spaces, theme } from "herdr";
 import { gh, hideTip, icon, tip, tipHover, toolbarHover } from "./common.js";
-import { openMenu } from "./menu.js";
+import { openMenu, openNewAgent } from "./menu.js";
 
 const clean = s => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").replace(/^\[ [!.] \] /, "").trim();
 
@@ -103,7 +103,8 @@ export class Tabs {
       .child(h_flex().id("vsc-tab-scroll").flex_initial().min_w(0).h_full().items_center().gap(2).overflow_x_scroll().track_scroll(this.scroll)
         .children(shown.map(item)))
       .child(h_flex().flex_1().min_w(0).h_full().items_center().pl(2).pr(2).gap(2)
-        .child(this.action(g, "vsc-tab-new", "plus", "New Tab", () => run("tab.new")))
+        // New Tab opens Herdr's new-agent menu (an agent or a terminal in a new tab), under it.
+        .child(this.action(g, "vsc-tab-new", "square-dashed-plus", "New Tab…", e => openNewAgent("new-agent:tabs", e)))
         .child(div().flex_1())
         .child(this.action(g, "vsc-tab-split", "columns-2", "Split Right", () => run("pane.split", { direction: "right" })))
         .child(this.action(g, "vsc-tab-more", "ellipsis", "More Actions…", e => openMenu("editor", e))));
