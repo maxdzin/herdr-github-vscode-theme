@@ -109,8 +109,8 @@ export class Tabs {
         .child(div().flex_1())
         // Split and More Actions act on the space's panes: none without a space either.
         .when(Boolean(space), el => el
-          .child(this.action(g, "vsc-tab-split", "columns-2", "Split Right", () => run("pane.split", { direction: "right" })))
-          .child(this.action(g, "vsc-tab-split-down", "rows-2", "Split Down", () => run("pane.split", { direction: "down" })))
+          .child(this.action(g, "vsc-tab-split", "columns-2-plus-right", "Split Right", () => run("pane.split", { direction: "right" })))
+          .child(this.action(g, "vsc-tab-split-down", "rows-2-plus-bottom", "Split Down", () => run("pane.split", { direction: "down" })))
           .child(this.action(g, "vsc-tab-more", "ellipsis", "More Actions…", e => openMenu("editor", e)))));
   }
 }

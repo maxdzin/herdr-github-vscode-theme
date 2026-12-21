@@ -70,8 +70,8 @@ export class Crumbs {
         .bg(t.blocked).text_size(10.5).font_semibold().text_color(inkOn(t.blocked)).child("Needs you")))
       .when(st === "done", el => el.child(div().size(7).flex_none().rounded_full().bg(t.done)))
       .when(this.hovered, el => el
-        .child(this.button(c, `vsc-c-r-${pane}`, "columns-2", "Split Right", "pane.split", { direction: "right", pane }))
-        .child(this.button(c, `vsc-c-d-${pane}`, "rows-2", "Split Down", "pane.split", { direction: "down", pane }))
+        .child(this.button(c, `vsc-c-r-${pane}`, "columns-2-plus-right", "Split Right", "pane.split", { direction: "right", pane }))
+        .child(this.button(c, `vsc-c-d-${pane}`, "rows-2-plus-bottom", "Split Down", "pane.split", { direction: "down", pane }))
         .child(this.button(c, `vsc-c-z-${pane}`, p.zoomed ? "minimize-2" : "maximize-2", p.zoomed ? "Restore" : "Maximize", "pane.zoom", { pane }))
         .child(this.button(c, `vsc-c-x-${pane}`, "x", "Close Pane", "pane.close", { pane })))
       .when(p.zoomed, el => el.child(tip(div().id(`vsc-zoomed-${pane}`).flex_none().h(16).px(6).flex().items_center().rounded(8)
