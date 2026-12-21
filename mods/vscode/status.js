@@ -3,29 +3,34 @@
 // Right: focused pane, program, zoom, tab and the notifications bell.
 import { div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { agents, exec, focused, panes, run, settings, spaces, theme, updates, window } from "herdr";
+import { agents, exec, focused, panes, run, settings, setShared, shared, spaces, theme, updates, window } from "herdr";
 import { gh, hideTip, icon, inkOn, mix, tip, toggleView } from "./common.js";
 import { openMachines } from "./menu.js";
-import { askPublish, askSync, publishTo, pullPush, repoLocation, scmRequest, syncing, tellError, tracking } from "./scm.js";
+import {
+  askPublish, askSync, branchLocked, githubSlug, publishTo, pullPush, repoLocation, scmRequest, syncing, tellError, tellInfo, tracking,
+} from "./scm.js";
 
 const stop = (_e, cx) => cx.stop_propagation();
+export const HEAD = "vscode.git.head"; // { pane, branch }: the focused pane's branch, as the status bar last read it
 
 export class StatusBar {
   constructor(cx) {
     this.repo = null; this.where = null; this.scmHover = false;
     this.request = scmRequest()?.at ?? 0;
     this.scan(cx);
-    cx.timer.every(3000, cx => this.scan(cx));
+    cx.timer.every(3000, cx => { if (!this.scanning) this.scan(cx); });
   }
 
   // The focused pane's repository: its branch and upstream, how far apart they are, whether the
   // branch has a commit yet and the remotes, for the sync and publish items. A pane with no folder
   // keeps the last one. Called from render, it may not ask for another render (that one shows the
-  // change already).
+  // change already). Asked while one runs, it runs again after it, so a Refresh or a move to
+  // another folder isn't lost.
   scan(cx, rendering = false) {
     const here = repoLocation();
-    if (!here || this.scanning || window()?.active === false) return;
-    this.where = JSON.stringify([here.cwd, here.on]);
+    if (!here || window()?.active === false) return;
+    if (this.scanning) { this.again = true; return; }
+    const where = this.where = JSON.stringify([here.cwd, here.on]);
     if (!here.cwd) { if (this.repo) { this.repo = null; if (!rendering) cx.notify(); } return; }
     this.scanning = true;
     cx.spawn(async cx => {
@@ -40,14 +45,42 @@ export class StatusBar {
             exec("git", ["remote"], { cwd: root, on: here.on }),
           ]);
           const branch = head.stdout.trim() || null;
-          repo = { root, on: here.on, branch, hasHead: commit.code === 0,
-            remotes: remotes.stdout.split("\n").map(r => r.trim()).filter(Boolean),
-            ...(await tracking(root, here.on, branch)) };
+          const names = remotes.stdout.split("\n").map(r => r.trim()).filter(Boolean);
+          const track = await tracking(root, here.on, branch);
+          const remote = track.upstream?.remote ?? (names.includes("origin") ? "origin" : names[0]);
+          const same = this.repo?.root === root && this.repo?.branch === branch;
+          repo = { root, on: here.on, where, pane: here.pane, branch, hasHead: commit.code === 0, remotes: names, ...track,
+            locked: same ? this.repo.locked : false };
+          this.lock(cx, repo, remote);
         }
         if (JSON.stringify(repo) !== JSON.stringify(this.repo)) { this.repo = repo; cx.notify(); }
+        this.share(repo);
       } catch { /* not a repository, or git is missing: no sync item */ }
-      finally { this.scanning = false; }
+      finally {
+        this.scanning = false;
+        if (this.again) { this.again = false; this.scan(cx); }
+      }
     });
+  }
+
+  // The lock (GitHub's rules for the branch, on the remote it pushes to, else origin) is looked up
+  // on its own: the network never holds up the branch name.
+  lock(cx, repo, remote) {
+    cx.spawn(async cx => {
+      try {
+        const url = remote ? (await exec("git", ["remote", "get-url", remote], { cwd: repo.root, on: repo.on })).stdout : "";
+        const locked = await branchLocked(repo.root, repo.branch, githubSlug(url));
+        const r = this.repo;
+        if (r?.root === repo.root && r.branch === repo.branch && r.locked !== locked) { this.repo = { ...r, locked }; cx.notify(); }
+      } catch { /* no lock shown */ }
+    });
+  }
+
+  // The focused pane's branch as just read, for its breadcrumbs: Herdr's own (pane.branch) catches
+  // up on its own schedule, 10s or more after a checkout.
+  share(repo) {
+    const head = repo ? { pane: repo.pane, branch: repo.branch } : null;
+    if (JSON.stringify(head) !== JSON.stringify(shared(HEAD) ?? null)) setShared(HEAD, head);
   }
 
   // Sync Changes, as Source Control's (see pullPush in scm.js), after the same question.
@@ -57,7 +90,7 @@ export class StatusBar {
     if (!confirmed && askSync(r.upstream, "status")) return;
     cx.spawn(async cx => {
       try { await pullPush(r.root, r.on, r.branch, r.upstream); }
-      catch (e) { tellError("Couldn't sync changes", e); }
+      catch { tellError("Couldn't sync changes"); }
       finally { this.scan(cx); }
     });
   }
@@ -67,23 +100,25 @@ export class StatusBar {
   publish(cx, remote = null) {
     const r = this.repo;
     if (!r?.branch || r.upstream || syncing(r.root)) return;
-    if (!r.remotes.length) return tellError("Couldn't publish the branch", "Your repository has no remotes configured to publish to.");
+    if (!r.remotes.length) return tellInfo("Your repository has no remotes configured to publish to.", "warning");
     if (!remote && r.remotes.length > 1) return askPublish(r.branch, r.remotes, "status");
     remote ??= r.remotes[0];
     cx.spawn(async cx => {
       try {
         await publishTo(r.root, r.on, r.branch, remote);
         if (this.repo?.root === r.root) { this.repo = { ...this.repo, upstream: { remote, name: r.branch }, ahead: 0, behind: 0 }; cx.notify(); }
-      } catch (e) { tellError("Couldn't publish the branch", e); }
+      } catch { tellError("Couldn't publish the branch"); }
       finally { this.scan(cx); }
     });
   }
 
-  // The question's OK (or the remote picked) comes back as a request for whoever asked: here, "status".
+  // The question's OK (or the remote picked) comes back as a request for whoever asked: here,
+  // "status". Source Control's Refresh reads the branch again here too.
   takeRequests(cx) {
     const req = scmRequest();
     if (!req || req.at <= this.request) return;
     this.request = req.at;
+    if (req.what === "refresh") cx.spawn(async cx => { await cx.sleep(0); this.scan(cx); });
     if (req.by !== "status") return;
     if (req.what === "sync") cx.spawn(async cx => { await cx.sleep(0); this.sync(cx, true); });
     if (req.what === "publish") cx.spawn(async cx => { await cx.sleep(0); this.publish(cx, req.remote); });
@@ -115,8 +150,9 @@ export class StatusBar {
       .child(h_flex().id("vsc-sb-scm").h(24).items_center().rounded(4)
         .when(this.scmHover, el => el.bg(hover))
         .on_hover((h, cx) => { this.scmHover = h; cx.notify(); })
-        .child(part("branch", name ? `${name} (Git) - ${branch}` : "Branch",
-          [icon("git-branch", 14), div().max_w(220).truncate().child(branch)], () => toggleView("changes"),
+        // A branch that takes no direct pushes shows a lock, as VS Code's.
+        .child(part("branch", `${name ? `${name} (Git) - ${branch}` : "Branch"}${r?.locked ? " (protected: push through a pull request)" : ""}`,
+          [icon(r?.locked ? "lock" : "git-branch", 14), div().max_w(220).truncate().child(branch)], () => toggleView("changes"),
           el => el.px(6).when(sync, el => el.rounded_l(4)).when(!sync, el => el.rounded(4))))
         .when(sync, el => el.child(part(mode, label, [
           busy ? icon("refresh-cw", 14).spin(900) : icon(mode === "publish" ? "cloud-upload" : "refresh-cw", 14),
@@ -157,7 +193,10 @@ export class StatusBar {
     const count = s => list.filter(a => a.status === s).length;
     const [blocked, working, done] = [count("blocked"), count("working"), count("done")];
     const machine = space?.machine ?? null;
-    const branch = pane?.branch ?? space?.branch;
+    // The branch as this bar last read it, for the folder it read; else Herdr's, which is slower to
+    // follow a checkout.
+    const mine = this.repo && this.repo.where === (here ? JSON.stringify([here.cwd, here.on]) : this.where) ? this.repo : null;
+    const branch = mine?.branch ?? pane?.branch ?? space?.branch;
     const zoom = Math.round((settings().zoom ?? 1) * 100);
     const { app, mode } = updates();
     const update = Boolean(app.ready || (app.available && !(mode === "auto" && app.downloading)));

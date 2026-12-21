@@ -4,6 +4,7 @@ import { div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { panes, props, run, shared, theme } from "herdr";
 import { gh, hideTip, icon, inkOn, mix, tildify, tip, toolbarHover } from "./common.js";
+import { HEAD } from "./status.js";
 
 // Over a program's own background, ink that reads on it.
 function onProgram(t, background) {
@@ -49,6 +50,9 @@ export class Crumbs {
       : null;
     const st = p.status;
     const siblings = all.filter(o => o.tab === p.tab).length;
+    // The focused pane's branch as the status bar just read it: Herdr's own lags a checkout.
+    const head = shared(HEAD);
+    const branch = head?.pane === pane && head.branch ? head.branch : p.branch;
 
     return h_flex().id(`vsc-crumbs-${pane}`).size_full().pl(14).pr(6).gap(4).items_center()
       .when(!background, el => el.bg(t.background))
@@ -62,8 +66,8 @@ export class Crumbs {
         .when(!diff, el => el.child(div().flex_none().max_w(240).truncate().text_color(p.focused ? t.foreground : t.muted).child(name)))
         .children(parts.flatMap((part, i) => [...(diff && i === 0 ? [] : [sep()]), div().flex_none().max_w(200).truncate()
           .when(i === parts.length - 1 && p.focused, el => el.text_color(t.foreground)).child(part)]))
-        .when(Boolean(p.branch) && !diff, el => el.child(sep()).child(h_flex().flex_none().gap(4).items_center()
-          .child(icon("git-branch", 12)).child(div().max_w(180).truncate().child(p.branch))))
+        .when(Boolean(branch) && !diff, el => el.child(sep()).child(h_flex().flex_none().gap(4).items_center()
+          .child(icon("git-branch", 12)).child(div().max_w(180).truncate().child(branch))))
       )
       .when(st === "working", el => el.child(icon("loader-circle", 12).text_color(t.working).spin(900)))
       .when(st === "blocked", el => el.child(div().flex_none().h(16).px(6).flex().items_center().rounded(8)

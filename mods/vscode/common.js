@@ -55,6 +55,8 @@ export const toggleSidebar = () => setSidebar(!sidebarState().visible);
 // all of them, so the first copy acts and the others, arriving at the same moment, are ignored.
 // That also absorbs a held key's auto-repeat.
 const COMMANDS = { toggle_sidebar: toggleSidebar };
+// Other modules add theirs (scm.js: git_output); common.js can't import them back.
+export const addCommand = (name, fn) => { COMMANDS[name] = fn; };
 const SAME_COMMAND_MS = 150;
 let lastCommand = { name: null, at: 0 };
 
