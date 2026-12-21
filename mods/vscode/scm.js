@@ -103,9 +103,9 @@ export async function branchLocked(root, branch, slug) {
   let locked = known?.locked ?? null;
   try {
     const path = branch.split("/").map(encodeURIComponent).join("/");
-    // Ten seconds at most: a slow network leaves the lock as it was.
-    const signal = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(10_000) : undefined;
-    const res = await fetch(`https://api.github.com/repos/${slug}/rules/branches/${path}`, { headers: { Accept: "application/vnd.github+json" }, signal });
+    // Herdr's fetch sends no User-Agent of its own, and GitHub refuses a request without one.
+    const res = await fetch(`https://api.github.com/repos/${slug}/rules/branches/${path}`,
+      { headers: { Accept: "application/vnd.github+json", "User-Agent": "herdr-vscode-mod" } });
     if (res.ok) locked = (await res.json()).some(rule => PUSH_RULES.has(rule.type));
   } catch { /* offline: keep what was known */ }
   protection.set(key, { at: Date.now(), locked });
