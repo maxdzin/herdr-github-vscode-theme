@@ -1,6 +1,6 @@
 // VS Code's status bar: statusBar.background (the editor's color), statusBar.foreground text,
 // no top line (as in the modern UI). Left: machine (the remote indicator), branch and sync, agent counts.
-// Right: focused pane, program, zoom, tab and the notifications bell.
+// Right: program, focused pane, zoom, tab and the notifications bell.
 import { div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { agents, exec, focused, panes, run, settings, setShared, shared, spaces, theme, updates, window } from "herdr";
@@ -69,7 +69,9 @@ export class StatusBar {
     cx.spawn(async cx => {
       try {
         const url = remote ? (await exec("git", ["remote", "get-url", remote], { cwd: repo.root, on: repo.on })).stdout : "";
-        const locked = await branchLocked(repo.root, repo.branch, githubSlug(url));
+        // Ten seconds at most (Herdr's fetch has no timeout of its own): the lock stays as it was.
+        const locked = await Promise.race([branchLocked(repo.root, repo.branch, githubSlug(url)), cx.sleep(10_000).then(() => null)]);
+        if (locked === null) return;
         const r = this.repo;
         if (r?.root === repo.root && r.branch === repo.branch && r.locked !== locked) { this.repo = { ...r, locked }; cx.notify(); }
       } catch { /* no lock shown */ }
@@ -217,12 +219,14 @@ export class StatusBar {
       ].map(([glyph, n]) => h_flex().gap(3).items_center().child(glyph).child(div().child(String(n)))),
       () => toggleView("explorer"), 6));
 
+    // Program first: its width changes with the program, and only what's left of it moves then
+    // (the bar is right-aligned), so the items after it stay put when you switch tabs.
     const right = h_flex().h_full().items_center()
-      .when(inTab.length > 1, el => el.child(this.item(t, "pane", "Focused pane",
-        [div().child(`Pane ${Math.max(1, inTab.indexOf(pane) + 1)}/${inTab.length}`)])))
       .when(Boolean(program), el => el.child(this.item(t, "program", "Program", [
         program.icon ? (program.tint ? svg(program.icon).size(13).text_color(g.status) : image(program.icon).size(13)) : icon("terminal", 13),
         div().child(program.name)])))
+      .when(inTab.length > 1, el => el.child(this.item(t, "pane", "Focused pane",
+        [div().child(`Pane ${Math.max(1, inTab.indexOf(pane) + 1)}/${inTab.length}`)])))
       .when(zoom !== 100, el => el.child(this.item(t, "zoom", "Reset zoom", [icon("search", 13), div().child(`${zoom}%`)], () => run("app.zoom_reset"))))
       .when(tab && tab.panes !== undefined, el => el.child(this.item(t, "tab", "Tab",
         [icon("gallery-horizontal-end", 14), div().child(`Tab ${tab.index}/${space.tabs.length}`)], () => run("tab.next"))))
