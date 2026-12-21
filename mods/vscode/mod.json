@@ -1,1 +1,6 @@
-{ "place": "none" }
+{
+  "place": "none",
+  "palette": [
+    { "title": "Git: Show Git Output", "command": "vscode.git_output", "words": "source control log" }
+  ]
+}

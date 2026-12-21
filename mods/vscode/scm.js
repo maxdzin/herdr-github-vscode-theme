@@ -6,10 +6,10 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Scrollbar, TextareaState, Textarea, v_virtual_list, EditorState, Editor } from "gpui-base";
 import {
-  closeOverlay, exec, focused, openOverlay, panes, props, readTextFile, run, settings, setShared,
+  closeOverlay, exec, focused, notify, openOverlay, panes, props, readTextFile, run, settings, setShared,
   shared, spaces, theme, watchFolder, window,
 } from "herdr";
-import { countBadge, emptyNote, gh, hideTip, icon, sidebarState, tip, toolbarHover } from "./common.js";
+import { addCommand, countBadge, emptyNote, gh, hideTip, icon, sidebarState, tip, toolbarHover } from "./common.js";
 
 // Reads write nothing under .git (no index refresh, no lock): the folder watch would see it, and
 // every refresh would start the next one. Herdr's Changes reads the same way.
@@ -22,15 +22,35 @@ const CONFIRM_SYNC = "vscode.scm.confirmSync"; // false: "OK, Don't Show Again" 
 const LAST = "vscode.scm.last";          // the folder last shown, for when no pane has one
 const REFRESHED = "vscode.scm.refreshed"; // the `at` of the last Refresh request done
 const SYNCING = "vscode.scm.syncing";    // { root }: a sync or publish running (from here or the status bar)
+const LOG = "vscode.scm.log";            // Git Output: the last git commands that changed something
+const OUTPUT = "Git Output";             // its tab's name
+const LOCKED = "vscode.scm.locked";      // { "<root>#<branch>": when a push to it was declined for a pull request }
 
 // A push or fetch gets no terminal here, so a password prompt fails at once (VS Code asks in its
 // own box; Herdr has none), and the network gets two minutes.
+// Every command but the reads (status, diff: the 2s refresh) goes to Git Output with what it said.
 async function git(root, on, args, { read = false, network = false } = {}) {
-  const r = network
-    ? await exec("env", ["GIT_TERMINAL_PROMPT=0", "git", ...args], { cwd: root, on, timeout: 120_000 })
-    : await exec("git", [...(read ? READ : []), ...args], { cwd: root, on });
+  const start = Date.now();
+  let r;
+  try {
+    r = network
+      ? await exec("env", ["GIT_TERMINAL_PROMPT=0", "git", ...args], { cwd: root, on, timeout: 120_000 })
+      : await exec("git", [...(read ? READ : []), ...args], { cwd: root, on });
+  } catch (e) {
+    logGit(args, start, { code: -1, stderr: String(e?.message ?? e) });
+    throw e;
+  }
+  if (!read || r.code !== 0) logGit(args, start, r);
   if (r.code !== 0) throw new Error((r.stderr || r.stdout || `git ${args[0]} failed`).trim());
   return r.stdout;
+}
+
+// Kept in shared state (every copy reads it; it outlives a restart), so it's capped: the last 40
+// commands, 4000 characters of output each.
+function logGit(args, start, r) {
+  const out = [r.stdout, r.stderr].filter(Boolean).join("\n").trim();
+  const entry = { at: start, ms: Date.now() - start, args, failed: r.code !== 0, out: out.length > 4000 ? out.slice(0, 4000) + "\n…" : out };
+  setShared(LOG, [...(shared(LOG) ?? []), entry].slice(-40));
 }
 
 // The repository of the focused pane's folder, as Herdr's Changes finds it. A pane with no folder
@@ -40,7 +60,7 @@ function location() {
   const pane = f?.pane ? panes().find(p => p.pane === f.pane) : null;
   if (pane && !pane.cwd) return null;
   const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
-  return { cwd: pane?.cwd || f?.cwd || space?.folder, on };
+  return { cwd: pane?.cwd || f?.cwd || space?.folder, on, pane: pane?.pane ?? null };
 }
 export const repoLocation = location;
 // Whether Source Control has a folder to show (none while no space is selected): its own test.
@@ -60,6 +80,49 @@ export async function tracking(root, on, branch) {
   };
 }
 
+// Whether the branch takes no direct pushes (a pull request is required), for the status bar's
+// lock, as VS Code's branch protection. GitHub's rules for the branch, which its API gives without
+// a sign-in for a public repository (asked at most every 10 minutes per branch: 60 an hour are
+// allowed); or, as for a private one or another host, a push the remote declined for that reason
+// in the last week (a push that goes through forgets it). Classic branch protection isn't in the
+// rules, so a declined push counts even where they say nothing.
+const PROTECTION_TTL = 600_000, LEARNED_TTL = 7 * 86_400_000;
+const PUSH_RULES = new Set(["pull_request", "update"]);
+const protection = new Map(); // "<owner/repo>#<branch>" -> { at, locked: true | false | null (unknown) }
+
+export const githubSlug = url => /github\.com[:/]([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/.exec((url ?? "").trim())?.[1] ?? null;
+
+export async function branchLocked(root, branch, slug) {
+  if (!branch) return false;
+  const learned = shared(LOCKED)?.[`${root}#${branch}`];
+  if (learned && Date.now() - learned < LEARNED_TTL) return true;
+  if (!slug) return false;
+  const key = `${slug}#${branch}`, known = protection.get(key);
+  if (known && Date.now() - known.at < PROTECTION_TTL) return known.locked === true;
+  protection.set(key, { at: Date.now(), locked: known?.locked ?? null }); // one request at a time
+  let locked = known?.locked ?? null;
+  try {
+    const path = branch.split("/").map(encodeURIComponent).join("/");
+    // Ten seconds at most: a slow network leaves the lock as it was.
+    const signal = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(10_000) : undefined;
+    const res = await fetch(`https://api.github.com/repos/${slug}/rules/branches/${path}`, { headers: { Accept: "application/vnd.github+json" }, signal });
+    if (res.ok) locked = (await res.json()).some(rule => PUSH_RULES.has(rule.type));
+  } catch { /* offline: keep what was known */ }
+  protection.set(key, { at: Date.now(), locked });
+  return locked === true;
+}
+
+// After a push: declined for a pull request, the branch is locked; through, it isn't.
+function learnLock(root, branch, error) {
+  const all = { ...(shared(LOCKED) ?? {}) }, key = `${root}#${branch}`;
+  const declined = error && /\[remote rejected\]|GH006|protected branch/i.test(String(error.message ?? error))
+    && /pull request|protected branch/i.test(String(error.message ?? error));
+  if (declined) all[key] = Date.now();
+  else if (error || !(key in all)) return;
+  else delete all[key];
+  setShared(LOCKED, all);
+}
+
 // Sync Changes, as VS Code's git.sync with its defaults: `git pull --tags <remote> <branch>` and,
 // when after the pull there's anything to push (VS Code reads HEAD.ahead then too),
 // `git push <remote> <branch>:<upstream branch>`. One at a time per repository, wherever it was
@@ -71,7 +134,12 @@ export async function pullPush(root, on, branch, { remote, name }) {
   try {
     await git(root, on, ["pull", "--tags", remote, name], { network: true });
     const ahead = Number((await git(root, on, ["rev-list", "--count", `${branch}@{upstream}..${branch}`], { read: true })).trim());
-    if (ahead > 0) await git(root, on, ["push", remote, `${branch}:${name}`], { network: true });
+    if (ahead > 0) {
+      try { await git(root, on, ["push", remote, `${branch}:${name}`], { network: true }); }
+      catch (e) { learnLock(root, branch, e); throw e; }
+      learnLock(root, branch, null);
+    }
+    tellInfo("Changes synchronized", "success");
   } finally {
     setShared(SYNCING, null);
     setShared(DIRTY, Date.now());
@@ -92,8 +160,12 @@ export function askSync(upstream, by) {
 export async function publishTo(root, on, branch, remote) {
   if (syncing(root)) return;
   setShared(SYNCING, { root });
-  try { await git(root, on, ["push", "-u", remote, branch], { network: true }); }
-  finally {
+  try {
+    try { await git(root, on, ["push", "-u", remote, branch], { network: true }); }
+    catch (e) { learnLock(root, branch, e); throw e; }
+    learnLock(root, branch, null);
+    tellInfo(`Branch "${branch}" published`, "success");
+  } finally {
     setShared(SYNCING, null);
     setShared(DIRTY, Date.now());
   }
@@ -105,8 +177,10 @@ export function askPublish(branch, remotes, by) {
     choices: remotes.map(r => ({ label: r, request: "publish", remote: r, by })) });
 }
 
-// A failed sync or publish from the status bar, in a dialog with just OK.
-export const tellError = (title, error) => confirm({ title, detail: String(error?.message ?? error), notice: true });
+// Toasts, as VS Code's notifications, kept short: what happened, not git's words. An error's
+// details are in Git Output, which a click on it opens.
+export const tellError = title => notify({ title, body: "Click to open Git Output", level: "error", timeout: 10_000, action: { name: "vscode.git_output" } });
+export const tellInfo = (title, level = "info") => notify({ title, level });
 
 // git status --porcelain -z, one entry per file and group it shows in. The letters are VS Code's:
 // M modified, A added, D deleted, U untracked, ! conflicted.
@@ -190,7 +264,7 @@ export class SourceControl {
     this.collapsed = new Set();
     this.hovered = null; this.selected = null;
     this.branch = null; this.root = null; this.on = null; this.hasHead = true;
-    this.context = null; this.loading = false; this.busy = false; this.error = null; this.note = null;
+    this.context = null; this.loading = false; this.busy = false; this.error = null;
     this.request = shared(REQUEST)?.at ?? 0; this.committed = shared(COMMITTED) ?? 0; this.dirty = shared(DIRTY) ?? 0;
     this.makeInput("");
     cx.timer.every(2000, cx => { if (this.shown()) this.refresh(cx); });
@@ -203,7 +277,6 @@ export class SourceControl {
       placeholder: this.branch ? `Message (Ctrl+Enter to commit on "${this.branch}")` : "Message (Ctrl+Enter to commit)", value,
     });
     this.input.set_auto_grow(1, 10);
-    this.input.on("change", (_e, cx) => { if (this.note) { this.note = null; cx.notify(); } });
     // The textarea submits on Enter too (`secondary` is Ctrl, or Cmd on a Mac): only Ctrl+Enter
     // commits, as in VS Code; Enter and Shift+Enter are new lines. With the binding above in place
     // Ctrl+Enter never gets here; this is its fallback.
@@ -304,25 +377,25 @@ export class SourceControl {
     });
   }
 
-  // Runs git steps, then refreshes; a failure shows under the Commit button.
-  act(cx, steps, after) {
+  // Runs git steps, then refreshes; a failure is a toast titled `failed`.
+  act(cx, steps, failed, after) {
     if (!this.root || this.busy) return;
     const root = this.root, on = this.on;
-    this.busy = true; this.note = null;
+    this.busy = true;
     cx.spawn(async cx => {
       try {
         for (const args of steps) await git(root, on, args);
         after?.();
-      } catch (e) { this.note = String(e.message ?? e); }
+      } catch (e) { tellError(failed); }
       finally { this.busy = false; this.refresh(cx); cx.notify(); }
     });
     cx.notify();
   }
 
-  stage(cx, files) { this.act(cx, [["add", "-A", "--", ...files.map(f => f.path)]]); }
+  stage(cx, files) { this.act(cx, [["add", "-A", "--", ...files.map(f => f.path)]], "Couldn't stage changes"); }
   unstage(cx, files) {
     const paths = files.map(f => f.path);
-    this.act(cx, [this.hasHead ? ["restore", "--staged", "--", ...paths] : ["rm", "--cached", "-r", "-q", "--", ...paths]]);
+    this.act(cx, [this.hasHead ? ["restore", "--staged", "--", ...paths] : ["rm", "--cached", "-r", "-q", "--", ...paths]], "Couldn't unstage changes");
   }
 
   // Discarding asks first, as VS Code does; untracked files are deleted.
@@ -354,9 +427,9 @@ export class SourceControl {
     const message = this.input.value().trim();
     if (!this.root || this.busy) return;
     const { staged, changes, merge } = this.groups;
-    if (!staged.length && !changes.length && !merge.length) { this.note = "There are no changes to commit."; cx.notify(); return; }
-    if (!message) { this.note = "Please provide a commit message."; this.input.focus(); cx.notify(); return; }
-    if (staged.length) return this.act(cx, [["commit", "-q", "-m", message]], () => this.input.set_value(""));
+    if (!staged.length && !changes.length && !merge.length) return tellInfo("There are no changes to commit.");
+    if (!message) { tellInfo("Please provide a commit message.", "warning"); this.input.focus(); return; }
+    if (staged.length) return this.act(cx, [["commit", "-q", "-m", message]], "Couldn't commit", () => this.input.set_value(""));
     confirm({
       title: "There are no staged changes to commit.", detail: "Would you like to stage all your changes and commit them directly?",
       primary: "Yes", root: this.root, on: this.on, steps: [["add", "-A"], ["commit", "-q", "-m", message]], commit: true,
@@ -374,14 +447,14 @@ export class SourceControl {
     return "idle";
   }
 
-  // A pull or push, with the button spinning (and disabled) until it's done. `work` gets git.
-  remote(cx, work, done) {
+  // A pull or push, with the button spinning (and disabled) until it's done; a failure is a toast
+  // titled `failed`.
+  remote(cx, work, failed, done) {
     if (!this.root || this.busy || this.pushing) return;
-    const root = this.root, on = this.on;
-    this.pushing = true; this.note = null;
+    this.pushing = true;
     cx.spawn(async cx => {
-      try { await work((args, opts = { network: true }) => git(root, on, args, opts)); done(); }
-      catch (e) { this.note = String(e.message ?? e); }
+      try { await work(); done(); }
+      catch (e) { tellError(failed); }
       finally { this.pushing = false; this.refresh(cx); cx.notify(); }
     });
     cx.notify();
@@ -393,19 +466,19 @@ export class SourceControl {
     if (!this.upstream || !this.branch || syncing(this.root)) return;
     if (!confirmed && askSync(this.upstream, "scm")) return;
     const branch = this.branch, upstream = this.upstream;
-    this.remote(cx, () => pullPush(this.root, this.on, branch, upstream), () => { this.ahead = 0; this.behind = 0; });
+    this.remote(cx, () => pullPush(this.root, this.on, branch, upstream), "Couldn't sync changes", () => { this.ahead = 0; this.behind = 0; });
   }
 
   // Publish Branch (see publishTo), to the only remote, or to the one picked when there are several.
   publish(cx, remote = null) {
     if (!this.root || this.busy || this.pushing || syncing(this.root)) return;
     const branch = this.branch, remotes = this.remotes ?? [];
-    if (!remotes.length) { this.note = "Your repository has no remotes configured to publish to."; cx.notify(); return; }
+    if (!remotes.length) return tellInfo("Your repository has no remotes configured to publish to.", "warning");
     if (!remote && remotes.length > 1) return askPublish(branch, remotes, "scm");
     remote ??= remotes[0];
     // Pushed, the branch has its upstream: the button goes straight to Commit, not back to
     // Publish until the next scan.
-    this.remote(cx, () => publishTo(this.root, this.on, branch, remote), () => { this.upstream = { remote, name: branch }; this.ahead = this.behind = 0; });
+    this.remote(cx, () => publishTo(this.root, this.on, branch, remote), "Couldn't publish the branch", () => { this.upstream = { remote, name: branch }; this.ahead = this.behind = 0; });
   }
 
   open(row, { file = false } = {}) {
@@ -553,7 +626,6 @@ export class SourceControl {
           .key_context("VscScmMessage").on_action(COMMIT_ACTION, (_e, cx) => this.commitKey(cx))
           .child(Textarea.new(this.input)))
         .child(this.button(g)))
-      .when(Boolean(this.note), el => el.child(div().px(13).pt(6).text_size(12).text_color(g.git.D).child(this.note)))
       .child(div().flex_1().min_h(0).mt(6).relative()
         .child(v_flex().id("vsc-scm-list").absolute().inset_0().overflow_y_scroll()
           .children(rows.map(r => this.row(t, g, r)))
@@ -579,7 +651,7 @@ export class ConfirmView {
   constructor(cx) {
     this.focus = cx.focus_handle();
     this.focus.focus();
-    this.busy = false; this.error = null;
+    this.busy = false;
   }
 
   // A choice either runs its git steps here, or asks the view to do the work (`request`), and may
@@ -591,20 +663,20 @@ export class ConfirmView {
     closeOverlay(props().overlay);
   }
 
+  // A failure closes the question too and comes back as a toast, as anywhere else.
   run(cx, steps = props().steps) {
     const p = props();
     if (this.busy) return;
-    this.busy = true; this.error = null;
-    cx.spawn(async cx => {
+    this.busy = true;
+    cx.spawn(async () => {
       try {
-        for (const args of steps) await git(p.root, p.on, args, { network: Boolean(p.network) });
+        for (const args of steps) await git(p.root, p.on, args);
         if (p.commit) setShared(COMMITTED, Date.now());
+      } catch (e) {
+        tellError(p.commit ? "Couldn't commit" : "Couldn't discard changes");
+      } finally {
         setShared(DIRTY, Date.now());
         closeOverlay(p.overlay);
-      } catch (e) {
-        this.busy = false; this.error = String(e.message ?? e);
-        setShared(DIRTY, Date.now());
-        cx.notify();
       }
     });
     cx.notify();
@@ -618,19 +690,18 @@ export class ConfirmView {
       .on_click((_e, cx) => click(cx)).child(label);
     return v_flex().id("vsc-confirm").track_focus(this.focus).size_full().p(20).gap(8).bg(t.popover).text_size(13)
       .on_key_down((e, cx) => {
-        if (e.key === "enter") p.notice ? closeOverlay(p.overlay) : p.choices ? this.choose(cx, p.choices[0]) : this.run(cx);
+        if (e.key === "enter") p.choices ? this.choose(cx, p.choices[0]) : this.run(cx);
         else if (e.key === "escape") closeOverlay(p.overlay);
         else return;
         cx.stop_propagation();
       })
-      .child(div().font_semibold().text_color(t.foreground).child(p.title ?? "Are you sure?"))
-      .child(div().text_color(t.muted).child(this.error ?? p.detail ?? ""))
-      .child(div().flex_1())
-      .child(h_flex().justify_end().gap(8)
-        .when(Boolean(p.notice), el => el.child(button("vsc-confirm-ok", "OK", true, () => closeOverlay(p.overlay))))
-        .when(!p.notice && !p.choices, el => el.child(button("vsc-confirm-yes", this.busy ? "Working…" : p.primary ?? "OK", true, cx => this.run(cx))))
+      .child(div().flex_none().font_semibold().text_color(t.foreground).child(p.title ?? "Are you sure?"))
+      // The text scrolls if it's long (many file names): the buttons always show.
+      .child(div().id("vsc-confirm-detail").flex_1().min_h(0).overflow_y_scroll().text_color(t.muted).child(p.detail ?? ""))
+      .child(h_flex().flex_none().justify_end().gap(8)
+        .when(!p.choices, el => el.child(button("vsc-confirm-yes", this.busy ? "Working…" : p.primary ?? "OK", true, cx => this.run(cx))))
         .children((p.choices ?? []).map((c, i) => button(`vsc-confirm-${i}`, c.label, i === 0, cx => this.choose(cx, c))))
-        .when(!p.notice, el => el.child(button("vsc-confirm-no", "Cancel", false, () => closeOverlay(p.overlay)))));
+        .child(button("vsc-confirm-no", "Cancel", false, () => closeOverlay(p.overlay))));
   }
 }
 
@@ -642,9 +713,65 @@ export function openDiff(entry) {
   setShared(DIFF, { ...entry, at: Date.now() });
   // The tab holding this mod as a pane is the diff tab (the side bar's parts are layout slots, not
   // panes): asked afresh each time, so no other tab is ever renamed.
-  const tab = panes().find(p => p.mod === "vscode")?.tab;
+  const tab = modTabs().find(t => t.name !== OUTPUT)?.id;
   if (tab) { run("tab.rename", { id: tab, name }); run("tab.select", { id: tab }); return; }
   run("tab.new", { mod: "vscode", props: { part: "diff" }, name });
+}
+
+// The tabs holding this mod as a pane: the diff tab, and Git Output (told apart by its name).
+function modTabs() {
+  const tabs = spaces().flatMap(s => s.tabs ?? []);
+  return [...new Set(panes().filter(p => p.mod === "vscode").map(p => p.tab))]
+    .map(id => tabs.find(t => t.id === id)).filter(Boolean);
+}
+
+// VS Code's Show Git Output (a click on an error toast, or the palette): its own tab, reused.
+export function openGitOutput() {
+  const tab = modTabs().find(t => t.name === OUTPUT)?.id;
+  if (tab) run("tab.select", { id: tab });
+  else run("tab.new", { mod: "vscode", props: { part: "output" }, name: OUTPUT });
+}
+addCommand("git_output", openGitOutput);
+
+// VS Code's Git output channel: each command with its time and duration, then what it said.
+// Read-only text, so it can be selected and copied; it follows the end as commands come in.
+const stamp = at => {
+  const d = new Date(at), two = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, "0")}`;
+};
+const quote = a => /^[\w@%+=:,./-]+$/.test(a) ? a : `'${a.replace(/'/g, "'\\''")}'`;
+const outputText = log => log.map(e => [
+  `${stamp(e.at)} [${e.failed ? "error" : "info"}] > git ${e.args.map(quote).join(" ")} [${e.ms}ms]`,
+  ...(e.out ? [e.out] : []),
+].join("\n")).join("\n");
+
+export class GitOutput {
+  constructor() {
+    this.text = outputText(shared(LOG) ?? []);
+    this.editor = EditorState.new({
+      value: this.text, readonly: true, line_numbers: false, folding: false, soft_wrap: true,
+      font_family: settings().font_family, font_size: settings().font_size,
+    });
+    this.end();
+  }
+
+  close() { this.editor?.release(); }
+
+  end() { this.editor.set_selected_range({ start: this.text.length, end: this.text.length }); }
+
+  render(cx) {
+    // A new command: the text is replaced just after this render (doing it in render would ask for
+    // another one, which render may not).
+    const text = outputText(shared(LOG) ?? []);
+    if (text !== this.text) {
+      this.text = text;
+      cx.spawn(async cx => { await cx.sleep(0); if (this.text === text) { this.editor.set_value(text); this.end(); cx.notify(); } });
+    }
+    const t = theme();
+    return div().id("vsc-output").size_full().bg(t.background)
+      .when(!text, el => el.child(div().p(12).text_size(13).text_color(t.muted).child("No git commands yet.")))
+      .when(Boolean(text), el => el.child(Editor.new(this.editor).size_full()));
+  }
 }
 
 const LANGUAGES = {
