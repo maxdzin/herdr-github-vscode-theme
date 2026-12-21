@@ -91,9 +91,12 @@ export class TitleBar {
       .child(tip(centerBox, "command-center", ccTip).flex_1().min_w(0).when(inactive, el => el.opacity(0.6)));
 
     const { visible } = sidebarState();
+    const activityShown = !findNode(layout(), "activity")?.hidden;
     const statusShown = !findNode(layout(), "statusbar")?.hidden;
     const right = h_flex().flex_1().min_w(0).h_full().items_center().justify_end().gap(2)
-      // As VS Code's layout controls, the side bar and status bar toggles show their state by their icons, not their color.
+      // As VS Code's layout controls, the layout toggles show their state by their icons, not their color.
+      .child(this.iconButton(c, "vsc-toggle-activity", activityShown ? "panel-left-close" : "panel-left-open", "Toggle Activity Bar",
+        () => run("layout.toggle", { id: "activity" })))
       .child(this.iconButton(c, "vsc-toggle-side", visible ? "panel-left" : "panel-left-dashed", "Toggle Primary Side Bar", toggleSidebar))
       .child(this.iconButton(c, "vsc-toggle-status", statusShown ? "panel-bottom" : "panel-bottom-dashed", "Toggle Status Bar",
         () => run("layout.toggle", { id: "statusbar" })))

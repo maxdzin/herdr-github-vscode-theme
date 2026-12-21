@@ -25,9 +25,9 @@ ICONS = [
     "layout-list", "folder-tree", "git-graph", "settings",
     # title bar
     "arrow-left", "arrow-right", "search", "bot", "chevron-down",
-    "panel-left", "panel-left-dashed", "panel-bottom", "panel-bottom-dashed", "minus", "square", "copy", "x",
+    "panel-left-close", "panel-left-open", "panel-left", "panel-left-dashed", "panel-bottom", "panel-bottom-dashed", "minus", "square", "copy", "x",
     # tabs, breadcrumbs, menus
-    "plus", "square-dashed-plus", "columns-2", "rows-2", "ellipsis", "chevron-right", "git-branch", "maximize-2", "minimize-2",
+    "plus", "square-dashed-plus", "columns-2-plus-right", "rows-2-plus-bottom", "ellipsis", "chevron-right", "git-branch", "maximize-2", "minimize-2",
     "loader-circle", "check",
     # source control
     "undo-2", "file-symlink", "folder", "folder-open", "file", "refresh-cw", "rotate-cw", "cloud-upload", "arrow-up", "arrow-down",
