@@ -818,11 +818,10 @@ export class DiffView {
           const text = await readTextFile(path, { on: entry.on });
           if (text.includes("\0")) message = "Binary file";
           else {
-            const t = theme();
             editor = EditorState.new({
               value: text.slice(0, 2_000_000), readonly: true, language: LANGUAGES[path.split(".").pop()?.toLowerCase()],
               font_family: settings().font_family, font_size: settings().font_size,
-              syntax: { keyword: t.ansi5, string: t.ansi2, comment: t.dim, function: t.ansi4, type: t.ansi6, number: t.ansi3, constant: t.ansi3, boolean: t.ansi3 },
+              syntax: gh(theme()).syntax,
             });
           }
         } else {
@@ -840,10 +839,11 @@ export class DiffView {
   }
 
   render(cx) {
-    const entry = shared(DIFF);
-    const key = JSON.stringify(entry);
+    const entry = shared(DIFF), t = theme(), g = gh(t);
+    // An editor keeps the syntax colors it was made with: a theme switch loads the file again.
+    const key = JSON.stringify([entry, g.syntax]);
     if (entry && key !== this.key) { this.key = key; this.load(entry, cx); }
-    const t = theme(), g = gh(t), size = settings().font_size ?? 14, height = Math.round(size * 1.5);
+    const size = settings().font_size ?? 14, height = Math.round(size * 1.5);
     const gutter = Math.ceil(Math.max(3, String(Math.max(0, ...this.rows.map(r => r.number ?? 0))).length) * size * 0.65) + 20;
     if (this.editor) return div().id("vsc-file").size_full().bg(t.background).child(Editor.new(this.editor).size_full());
     return div().id("vsc-diff").size_full().relative().bg(t.background).text_color(t.foreground)

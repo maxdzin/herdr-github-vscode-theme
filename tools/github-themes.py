@@ -10,7 +10,7 @@ The tables below say which VS Code key feeds each Herdr color, the same key for 
 list is a fallback chain, as VS Code itself falls back when a theme leaves a key out. The VSCODE
 table holds the colors the mod draws with that Herdr has no name for: Herdr refuses unknown fields
 in a theme file, so they go to mods/vscode/vscode-colors.js, keyed by theme name, and the mod picks
-the active theme's.
+the active theme's. The SYNTAX table's colors (the file view's) go there too, under "syntax".
 """
 import argparse
 import json
@@ -172,6 +172,32 @@ VSCODE = {
     "toolbar.hoverOutline": "toolbar.hoverOutline",  # also menubar.selectionBorder's default
 }
 
+# The file view's syntax colors: Herdr's editor's key, and the TextMate scope VS Code's grammars give
+# that kind of token. The theme's most specific rule for the scope colors it, as in VS Code.
+SYNTAX = {
+    "keyword": "keyword",
+    "string": "string",
+    "string.escape": "constant.character.escape",
+    "comment": "comment",
+    "function": "entity.name.function",
+    "type": "entity.name.type",
+    "number": "constant.numeric",
+    "constant": "constant.other",
+    "boolean": "constant.language",
+    "variable": "variable.other.readwrite",
+    "operator": "keyword.operator",
+    "punctuation": "punctuation.separator",  # no rule: the editor's foreground
+    # Markdown
+    "heading": "markup.heading",
+    "strong": "markup.bold",
+    "emphasis": "markup.italic",
+    "code": "markup.inline.raw",
+    "quote": "markup.quote",
+    "list": "punctuation.definition.list.begin.markdown",
+    # Herdr colors only a link's URL, whose own scope the theme just underlines: the link color
+    "link": "string.other.link",
+}
+
 
 def full(c):
     c = c.lower()
@@ -185,6 +211,18 @@ def over(c, base):
         return c
     a = int(c[7:9], 16) / 255
     return "#" + "".join(f"{round(int(c[i:i + 2], 16) * a + int(base[i:i + 2], 16) * (1 - a)):02x}" for i in (1, 3, 5))
+
+
+def token(src, scope):
+    """The foreground a theme gives a scope: its most specific rule's (the last of equals), or the
+    editor's. Rules that need a parent scope ("string variable") don't apply to a lone one."""
+    best, color = 0, src["colors"]["editor.foreground"]
+    for rule in src["tokenColors"]:
+        scopes, fg = rule.get("scope", []), rule["settings"].get("foreground")
+        for s in [scopes] if isinstance(scopes, str) else scopes:
+            if fg and len(s) >= best and f"{scope}.".startswith(f"{s}."):
+                best, color = len(s), fg
+    return over(color, src["colors"]["editor.background"])
 
 
 def build(src, ui):
@@ -203,7 +241,9 @@ def build(src, ui):
     theme = {k: get(v) for k, v in TERMINAL.items()}
     theme["ansi"] = [get(k) for k in ANSI]
     theme["colors"] = {k: get(v) for k, v in COLORS.items()}
-    return theme, {k: get(v) for k, v in VSCODE.items()}
+    extra = {k: get(v) for k, v in VSCODE.items()}
+    extra["syntax"] = {k: token(src, v) for k, v in SYNTAX.items()}
+    return theme, extra
 
 
 def main():

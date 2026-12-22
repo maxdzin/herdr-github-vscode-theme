@@ -107,11 +107,15 @@ python3 tools/github-themes.py --out ~/.config/herdr-app      # straight into He
 python3 tools/github-themes.py --source path/to/github-vscode-theme
 ```
 
+The current colors come from GitHub VS Code theme 6.8.0.
+
 The script holds the table of which VS Code key feeds each Herdr color, the same key for every theme, with a fallback where VS Code would fall back (the newer themes have no `terminalCursor.foreground`, so the cursor is `editorCursor.foreground`). It checks each source file's theme name. Herdr's colors are opaque, so a translucent color is laid over what VS Code draws it on: list colors over the side bar, the rest over the editor.
 
 Herdr's `input` color (its "stronger border") is VS Code's `surface.border`, not `input.border`: the layout outlines its three cards with it, as VS Code's modern UI does. Herdr's own text fields and secondary buttons use it too. Herdr's `border` (`editorGroup.border`) stays for the lines inside the side bar.
 
-Herdr refuses unknown fields in a theme file, so the VS Code colors Herdr has no name for (the current item, title and status bar text, menus, tooltips, toolbar icons and their hover) live in `vscode-colors.js`. The mod uses the active theme's, so they follow every theme switch. Where the GitHub theme leaves a key out, VS Code's own default is used, as VS Code 1.151 defines it. For example, the tooltip border is the theme's foreground at 20% over the tooltip (screenshots with GitHub Light and GitHub Dark match this), and in the two high-contrast themes it is VS Code's `contrastBorder`. The script reads each theme's type (`uiTheme`) from the source's `package.json`. The red close button hover (`#e81123`) and the status bar item hover (12% black or white) are VS Code's built-ins too.
+Herdr refuses unknown fields in a theme file, so the VS Code colors Herdr has no name for (the current item, title and status bar text, menus, tooltips, toolbar icons and their hover) live in `vscode-colors.js`. The mod uses the active theme's, so they follow every theme switch. The file view's syntax colors are there too (`syntax`), taken from the theme's token colors: the script's `SYNTAX` table names the TextMate scope behind each kind of token Herdr's editor can color. Under a theme that isn't one of these nine, the file view uses the terminal's colors.
+
+Where the GitHub theme leaves a key out, VS Code's own default is used, as VS Code 1.151 defines it. For example, the tooltip border is the theme's foreground at 20% over the tooltip (screenshots with GitHub Light and GitHub Dark match this), and in the two high-contrast themes it is VS Code's `contrastBorder`. The script reads each theme's type (`uiTheme`) from the source's `package.json`. The red close button hover (`#e81123`) and the status bar item hover (12% black or white) are VS Code's built-ins too.
 
 ## Icons
 
@@ -123,7 +127,7 @@ python3 tools/lucide-icons.py --out ~/.config/herdr-app/mods/vscode/icons  # str
 python3 tools/lucide-icons.py --lucide path/to/lucide --stroke 2           # another clone, Lucide's width
 ```
 
-The current icons come from Lucide commit `800d7ece` (2026-12-17).
+The current icons come from Lucide 1.95.0.
 
 To use another icon, add its Lucide name to `ICONS` in the script, regenerate, and call `icon("<name>")` in the mod.
 `tools/` is for building only: don't copy it into Herdr.
