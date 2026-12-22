@@ -113,7 +113,7 @@ export const MENUS = {
     item("What's New", "app.whats_new"),
     SEP,
     item("Send Feedback…", "app.feedback"),
-    item("Check for Updates…", "app.check_updates"),
+    item("Check for Updates…", "vscode.check_updates"),
     SEP,
     item("Settings", "app.settings"),
   ],
@@ -124,7 +124,7 @@ export const MENUS = {
     item("Keyboard Shortcuts", "app.help"),
     { label: "Themes", sub: "themes" },
     SEP,
-    item("Check for Updates…", "app.check_updates"),
+    item("Check for Updates…", "vscode.check_updates"),
   ],
   side: [
     item("New Space", "space.new"),
