@@ -15,6 +15,7 @@ import { ConfirmView, DiffView, GitOutput, SourceControl } from "./scm.js";
 import { StatusBar } from "./status.js";
 import { Tabs } from "./tabs.js";
 import { TitleBar } from "./titlebar.js";
+import "./updates.js"; // adds its command
 
 export default class VSCodeShell extends View {
   init(_props, cx) {
@@ -39,8 +40,10 @@ export default class VSCodeShell extends View {
       case "confirm": this.view = new ConfirmView(cx); break;
       default: this.view = null;
     }
-    // Key commands ("vscode.<name>" in keys.json) reach every shown copy; onCommand acts once.
-    cx.spawn(async () => { for (;;) onCommand(await nextCommand()); });
+    // Commands ("vscode.<name>": keys.json, menus, toasts) reach every shown copy; onCommand acts
+    // once. Popups leave them to the others: one closing would take a running command with it.
+    if (!["menu", "watch", "confirm"].includes(part))
+      cx.spawn(async cx => { for (;;) onCommand(await nextCommand(), cx); });
   }
 
   render(cx) {

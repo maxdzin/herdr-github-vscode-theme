@@ -55,16 +55,17 @@ export const toggleSidebar = () => setSidebar(!sidebarState().visible);
 // all of them, so the first copy acts and the others, arriving at the same moment, are ignored.
 // That also absorbs a held key's auto-repeat.
 const COMMANDS = { toggle_sidebar: toggleSidebar };
-// Other modules add theirs (scm.js: git_output); common.js can't import them back.
+// Other modules add theirs (scm.js: git_output, updates.js: check_updates); common.js can't import
+// them back. Each gets the acting copy's task `cx`.
 export const addCommand = (name, fn) => { COMMANDS[name] = fn; };
 const SAME_COMMAND_MS = 150;
 let lastCommand = { name: null, at: 0 };
 
-export function onCommand(name) {
+export function onCommand(name, cx) {
   const now = Date.now();
   if (name === lastCommand.name && now - lastCommand.at < SAME_COMMAND_MS) return;
   lastCommand = { name, at: now };
-  COMMANDS[name]?.();
+  COMMANDS[name]?.(cx);
 }
 
 // As in VS Code, the activity bar and the side bar are one card: the layout's "sidebar" row, which
