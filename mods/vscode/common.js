@@ -194,6 +194,11 @@ export function gh(t) {
     inserted: v["diffEditor.insertedLineBackground"] ?? "#9bb95533",
     removed: v["diffEditor.removedLineBackground"] ?? "#ff000033",
     lineNumber: v["editorLineNumber.foreground"] ?? t.dim,
+    // The file view's syntax colors, under the names Herdr's editor has for them
+    syntax: v.syntax ?? {
+      keyword: t.ansi5, string: t.ansi2, comment: t.dim, function: t.ansi4, type: t.ansi6,
+      number: t.ansi3, constant: t.ansi3, boolean: t.ansi3,
+    },
   };
 }
 

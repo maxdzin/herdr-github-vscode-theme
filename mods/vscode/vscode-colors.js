@@ -39,7 +39,28 @@ export const VSCODE_COLORS = {
     "editorHoverWidget.border": "#d2d6d9",
     "icon.foreground": "#424242",
     "toolbar.hoverBackground": "#b8b8b850",
-    "toolbar.hoverOutline": "#00000000"
+    "toolbar.hoverOutline": "#00000000",
+    "syntax": {
+      "keyword": "#d73a49",
+      "string": "#032f62",
+      "string.escape": "#005cc5",
+      "comment": "#6a737d",
+      "function": "#6f42c1",
+      "type": "#6f42c1",
+      "number": "#005cc5",
+      "constant": "#005cc5",
+      "boolean": "#005cc5",
+      "variable": "#24292e",
+      "operator": "#d73a49",
+      "punctuation": "#24292e",
+      "heading": "#005cc5",
+      "strong": "#24292e",
+      "emphasis": "#24292e",
+      "code": "#005cc5",
+      "quote": "#22863a",
+      "list": "#e36209",
+      "link": "#032f62"
+    }
   },
   "github-dark": {
     "list.inactiveSelectionBackground": "#282e34",
@@ -79,7 +100,28 @@ export const VSCODE_COLORS = {
     "editorHoverWidget.border": "#43474c",
     "icon.foreground": "#c5c5c5",
     "toolbar.hoverBackground": "#5a5d5e50",
-    "toolbar.hoverOutline": "#00000000"
+    "toolbar.hoverOutline": "#00000000",
+    "syntax": {
+      "keyword": "#f97583",
+      "string": "#9ecbff",
+      "string.escape": "#79b8ff",
+      "comment": "#6a737d",
+      "function": "#b392f0",
+      "type": "#b392f0",
+      "number": "#79b8ff",
+      "constant": "#79b8ff",
+      "boolean": "#79b8ff",
+      "variable": "#e1e4e8",
+      "operator": "#f97583",
+      "punctuation": "#e1e4e8",
+      "heading": "#79b8ff",
+      "strong": "#e1e4e8",
+      "emphasis": "#e1e4e8",
+      "code": "#79b8ff",
+      "quote": "#85e89d",
+      "list": "#ffab70",
+      "link": "#dbedff"
+    }
   },
   "github-light-default": {
     "list.inactiveSelectionBackground": "#e5e8eb",
@@ -119,7 +161,28 @@ export const VSCODE_COLORS = {
     "editorHoverWidget.border": "#d2d3d4",
     "icon.foreground": "#59636e",
     "toolbar.hoverBackground": "#b8b8b850",
-    "toolbar.hoverOutline": "#00000000"
+    "toolbar.hoverOutline": "#00000000",
+    "syntax": {
+      "keyword": "#cf222e",
+      "string": "#0a3069",
+      "string.escape": "#cf222e",
+      "comment": "#59636e",
+      "function": "#6639ba",
+      "type": "#953800",
+      "number": "#0550ae",
+      "constant": "#0550ae",
+      "boolean": "#0550ae",
+      "variable": "#1f2328",
+      "operator": "#cf222e",
+      "punctuation": "#1f2328",
+      "heading": "#0550ae",
+      "strong": "#1f2328",
+      "emphasis": "#1f2328",
+      "code": "#0550ae",
+      "quote": "#0550ae",
+      "list": "#3b2300",
+      "link": "#0a3069"
+    }
   },
   "github-dark-default": {
     "list.inactiveSelectionBackground": "#1a1e24",
@@ -159,7 +222,28 @@ export const VSCODE_COLORS = {
     "editorHoverWidget.border": "#31343a",
     "icon.foreground": "#9198a1",
     "toolbar.hoverBackground": "#5a5d5e50",
-    "toolbar.hoverOutline": "#00000000"
+    "toolbar.hoverOutline": "#00000000",
+    "syntax": {
+      "keyword": "#ff7b72",
+      "string": "#a5d6ff",
+      "string.escape": "#ff7b72",
+      "comment": "#9198a1",
+      "function": "#d2a8ff",
+      "type": "#ffa657",
+      "number": "#79c0ff",
+      "constant": "#79c0ff",
+      "boolean": "#79c0ff",
+      "variable": "#f0f6fc",
+      "operator": "#ff7b72",
+      "punctuation": "#f0f6fc",
+      "heading": "#79c0ff",
+      "strong": "#f0f6fc",
+      "emphasis": "#f0f6fc",
+      "code": "#79c0ff",
+      "quote": "#7ee787",
+      "list": "#f2cc60",
+      "link": "#a5d6ff"
+    }
   },
   "github-dark-dimmed": {
     "list.inactiveSelectionBackground": "#252b34",
@@ -199,7 +283,28 @@ export const VSCODE_COLORS = {
     "editorHoverWidget.border": "#4b525d",
     "icon.foreground": "#9198a1",
     "toolbar.hoverBackground": "#5a5d5e50",
-    "toolbar.hoverOutline": "#00000000"
+    "toolbar.hoverOutline": "#00000000",
+    "syntax": {
+      "keyword": "#f47067",
+      "string": "#96d0ff",
+      "string.escape": "#f47067",
+      "comment": "#9198a1",
+      "function": "#dcbdfb",
+      "type": "#f69d50",
+      "number": "#6cb6ff",
+      "constant": "#6cb6ff",
+      "boolean": "#6cb6ff",
+      "variable": "#f0f6fc",
+      "operator": "#f47067",
+      "punctuation": "#d1d7e0",
+      "heading": "#6cb6ff",
+      "strong": "#f0f6fc",
+      "emphasis": "#f0f6fc",
+      "code": "#6cb6ff",
+      "quote": "#8ddb8c",
+      "list": "#eac55f",
+      "link": "#96d0ff"
+    }
   },
   "github-light-high-contrast": {
     "list.inactiveSelectionBackground": "#d1d9e0",
@@ -239,7 +344,28 @@ export const VSCODE_COLORS = {
     "editorHoverWidget.border": "#0f4a85",
     "icon.foreground": "#454c54",
     "toolbar.hoverBackground": "#00000000",
-    "toolbar.hoverOutline": "#0349b4"
+    "toolbar.hoverOutline": "#0349b4",
+    "syntax": {
+      "keyword": "#a0111f",
+      "string": "#032563",
+      "string.escape": "#a0111f",
+      "comment": "#59636e",
+      "function": "#512598",
+      "type": "#702c00",
+      "number": "#023b95",
+      "constant": "#023b95",
+      "boolean": "#023b95",
+      "variable": "#010409",
+      "operator": "#a0111f",
+      "punctuation": "#010409",
+      "heading": "#023b95",
+      "strong": "#010409",
+      "emphasis": "#010409",
+      "code": "#023b95",
+      "quote": "#023b95",
+      "list": "#2e1800",
+      "link": "#032563"
+    }
   },
   "github-dark-high-contrast": {
     "list.inactiveSelectionBackground": "#3d444d",
@@ -279,7 +405,28 @@ export const VSCODE_COLORS = {
     "editorHoverWidget.border": "#6fc3df",
     "icon.foreground": "#b7bdc8",
     "toolbar.hoverBackground": "#00000000",
-    "toolbar.hoverOutline": "#409eff"
+    "toolbar.hoverOutline": "#409eff",
+    "syntax": {
+      "keyword": "#ff9492",
+      "string": "#addcff",
+      "string.escape": "#ff9492",
+      "comment": "#9198a1",
+      "function": "#dbb7ff",
+      "type": "#ffb757",
+      "number": "#91cbff",
+      "constant": "#91cbff",
+      "boolean": "#91cbff",
+      "variable": "#f0f6fc",
+      "operator": "#ff9492",
+      "punctuation": "#ffffff",
+      "heading": "#91cbff",
+      "strong": "#f0f6fc",
+      "emphasis": "#f0f6fc",
+      "code": "#91cbff",
+      "quote": "#72f088",
+      "list": "#fbd669",
+      "link": "#addcff"
+    }
   },
   "github-light-colorblind": {
     "list.inactiveSelectionBackground": "#e5e8eb",
@@ -319,7 +466,28 @@ export const VSCODE_COLORS = {
     "editorHoverWidget.border": "#d2d3d4",
     "icon.foreground": "#59636e",
     "toolbar.hoverBackground": "#b8b8b850",
-    "toolbar.hoverOutline": "#00000000"
+    "toolbar.hoverOutline": "#00000000",
+    "syntax": {
+      "keyword": "#bc4c00",
+      "string": "#0a3069",
+      "string.escape": "#bc4c00",
+      "comment": "#59636e",
+      "function": "#6639ba",
+      "type": "#953800",
+      "number": "#0550ae",
+      "constant": "#0550ae",
+      "boolean": "#0550ae",
+      "variable": "#1f2328",
+      "operator": "#bc4c00",
+      "punctuation": "#1f2328",
+      "heading": "#0550ae",
+      "strong": "#1f2328",
+      "emphasis": "#1f2328",
+      "code": "#0550ae",
+      "quote": "#0550ae",
+      "list": "#3b2300",
+      "link": "#0a3069"
+    }
   },
   "github-dark-colorblind": {
     "list.inactiveSelectionBackground": "#1a1e24",
@@ -359,6 +527,27 @@ export const VSCODE_COLORS = {
     "editorHoverWidget.border": "#31343a",
     "icon.foreground": "#9198a1",
     "toolbar.hoverBackground": "#5a5d5e50",
-    "toolbar.hoverOutline": "#00000000"
+    "toolbar.hoverOutline": "#00000000",
+    "syntax": {
+      "keyword": "#f0883e",
+      "string": "#a5d6ff",
+      "string.escape": "#f0883e",
+      "comment": "#9198a1",
+      "function": "#d2a8ff",
+      "type": "#ffa657",
+      "number": "#79c0ff",
+      "constant": "#79c0ff",
+      "boolean": "#79c0ff",
+      "variable": "#f0f6fc",
+      "operator": "#f0883e",
+      "punctuation": "#f0f6fc",
+      "heading": "#79c0ff",
+      "strong": "#f0f6fc",
+      "emphasis": "#f0f6fc",
+      "code": "#79c0ff",
+      "quote": "#a5d6ff",
+      "list": "#f2cc60",
+      "link": "#a5d6ff"
+    }
   }
 };
